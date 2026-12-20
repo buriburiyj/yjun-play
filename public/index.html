@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yjun Play — 친구랑 바로 대결하는 순간 미니게임 3종</title>
+<meta name="description" content="절대 못 누르는 버튼, 반응속도 & 5.00초 멈추기, 순간 기억 그리드. 점수를 뽑고 도전장 링크로 친구 기록을 깨는 무료 웹 미니게임 허브 Yjun Play.">
+<meta name="theme-color" content="#070a12">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://yjun-play.pages.dev/">
+<link rel="alternate" hreflang="ko" href="https://yjun-play.pages.dev/">
+<link rel="alternate" hreflang="en" href="https://yjun-play.pages.dev/?lang=en">
+<link rel="alternate" hreflang="ja" href="https://yjun-play.pages.dev/?lang=ja">
+<link rel="alternate" hreflang="x-default" href="https://yjun-play.pages.dev/">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Yjun Play">
+<meta property="og:title" content="Yjun Play — 친구랑 바로 대결하는 순간 미니게임 3종">
+<meta property="og:description" content="절대 못 누르는 버튼 · 반응속도 & 5.00초 멈추기 · 순간 기억 그리드. 도전장 링크로 친구 기록을 깨고 실시간 랭킹에 오르세요.">
+<meta property="og:url" content="https://yjun-play.pages.dev/">
+<meta property="og:image" content="https://yjun-play.pages.dev/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Yjun Play — 친구랑 바로 대결하는 순간 미니게임 3종">
+<meta name="twitter:description" content="절대 못 누르는 버튼 · 반응속도 & 5.00초 멈추기 · 순간 기억 그리드. 도전장 링크로 친구 기록을 깨세요.">
+<meta name="twitter:image" content="https://yjun-play.pages.dev/og-image.png">
+
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yjun Play">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Yjun Play",
+  "url": "https://yjun-play.pages.dev/",
+  "description": "절대 못 누르는 버튼, 반응속도 & 5.00초 멈추기, 순간 기억 그리드 3종 미니게임과 친구 도전장·실시간 랭킹을 갖춘 무료 웹 게임 허브.",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "inLanguage": ["ko", "en", "ja"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+  "author": { "@type": "Person", "name": "최예준", "url": "https://www.youtube.com/@yjunlab_official" }
+}
+</script>
+
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<div id="app">
+  <div id="challengeBanner" class="challenge-banner" hidden>
+    <div class="cb-text">
+      <strong id="challengeText"></strong>
+      <span id="challengeSub" class="cb-sub"></span>
+    </div>
+    <div class="cb-actions">
+      <button id="challengeStart" class="btn btn-hot btn-sm" type="button">도전 시작</button>
+      <button id="challengeDismiss" class="icon-btn" type="button" aria-label="close">✕</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <button id="brandHome" class="brand" type="button" aria-label="Yjun Play home">
+      <span class="brand-mark" aria-hidden="true">⚡</span>
+      <span class="brand-name">Yjun <b>Play</b></span>
+    </button>
+    <div class="top-actions">
+      <a class="yt-chip" href="https://www.youtube.com/@yjunlab_official" target="_blank" rel="noopener" data-i18n="yt_cta">▶ Yjun Lab 쇼츠 보기</a>
+      <div class="lang-switch" role="group" aria-label="language" data-i18n-aria="lang_label">
+        <button type="button" data-lang="ko">KO</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ja">JA</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="viewHub" class="view">
+    <section class="hero">
+      <span class="hero-badge" data-i18n="hero_badge">🎮 무료 웹 미니게임 허브</span>
+      <h1 id="heroTitle" data-i18n="hero_title">친구한테 링크 보내고, 바로 대결하자</h1>
+      <p id="heroSub" data-i18n="hero_sub">설치 없이 3종 미니게임에서 점수를 뽑고, 도전장 링크로 친구 기록을 깨세요. 기록은 실시간 랭킹에 쌓입니다.</p>
+    </section>
+
+    <section id="gamesGrid" class="games-grid" aria-live="polite"></section>
+
+    <section class="panel lb-panel">
+      <div class="panel-head">
+        <h2 data-i18n="lb_title">실시간 랭킹 TOP 10</h2>
+        <div class="lb-tabs" id="lbTabs" role="tablist"></div>
+      </div>
+      <ol id="lbList" class="lb-list"></ol>
+      <p id="lbMsg" class="form-msg" role="status"></p>
+    </section>
+
+    <section class="panel sub-panel">
+      <div class="sub-copy">
+        <h2 data-i18n="sub_title">주간 새 미니게임 &amp; 랭킹 초기화 알림</h2>
+        <p data-i18n="sub_desc">새 미니게임이 나오거나 랭킹이 초기화될 때 이메일 1줄로만 알려드려요.</p>
+      </div>
+      <form id="subForm" class="sub-form" novalidate>
+        <input id="subEmail" type="email" inputmode="email" autocomplete="email" maxlength="120" data-i18n-ph="sub_ph" placeholder="이메일 주소" aria-label="email">
+        <button id="subBtn" class="btn btn-primary" type="submit" data-i18n="sub_btn">구독</button>
+      </form>
+      <p id="subMsg" class="form-msg" role="status"></p>
+    </section>
+  </main>
+
+  <main id="viewGame" class="view" hidden>
+    <div class="game-bar">
+      <button id="gameBack" class="btn btn-ghost btn-sm" type="button" data-i18n="back">← 허브로</button>
+      <div class="game-bar-title"><span id="gameEmoji"></span> <span id="gameTitle"></span></div>
+      <div class="game-best" id="gameBest"></div>
+    </div>
+    <div id="challengeInline" class="challenge-inline" hidden></div>
+    <div id="gameStage" class="game-stage"></div>
+  </main>
+
+  <footer class="footer">
+    <div class="foot-links">
+      <a href="https://www.youtube.com/@yjunlab_official" target="_blank" rel="noopener" data-i18n="yt_cta">▶ Yjun Lab 쇼츠 보기</a>
+      <button id="sponsorOpen" class="btn btn-ghost btn-sm" type="button" data-i18n="sp_open">스폰서·광고 문의</button>
+    </div>
+    <p class="foot-note"><span data-i18n="foot_note">Yjun Play · Yjun Lab 쇼츠 속 미니게임 허브</span> · <span data-i18n="foot_made">만든 사람: 최예준 · 문의 yjunclaude@gmail.com</span></p>
+  </footer>
+</div>
+
+<!-- result overlay -->
+<div id="resultOverlay" class="overlay" hidden>
+  <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <div id="resEmoji" class="res-emoji" aria-hidden="true">⚡</div>
+    <h2 id="resTitle"></h2>
+    <div id="resVerdict" class="res-verdict" hidden></div>
+    <div class="res-score"><span id="resScore">0</span><small data-i18n="score_unit">점</small></div>
+    <div id="resDetails" class="res-details"></div>
+    <div class="res-nick-row">
+      <label for="resNick" data-i18n="res_nick_label">닉네임 (랭킹 등록용)</label>
+      <div class="res-nick-line">
+        <input id="resNick" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="res_nick_ph" placeholder="예: 번개손">
+        <button id="resSubmit" class="btn btn-primary btn-sm" type="button" data-i18n="res_submit">랭킹 등록</button>
+      </div>
+    </div>
+    <p id="resRankMsg" class="form-msg" role="status"></p>
+    <div class="res-actions">
+      <button id="resCopy" class="btn btn-hot" type="button" data-i18n="res_copy">🔗 도전장 링크 복사</button>
+      <button id="resRetry" class="btn btn-secondary btn-sm" type="button" data-i18n="retry">다시 하기</button>
+      <button id="resHome" class="btn btn-ghost btn-sm" type="button" data-i18n="home">다른 게임 보기</button>
+    </div>
+    <p id="resCopyMsg" class="form-msg copy-msg" role="status"></p>
+  </div>
+</div>
+
+<!-- sponsor modal -->
+<div id="sponsorOverlay" class="overlay" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+    <button id="sponsorClose" class="icon-btn modal-close" type="button" aria-label="close">✕</button>
+    <h2 id="spTitle" data-i18n="sp_title">스폰서·광고 문의</h2>
+    <p id="spDesc" class="modal-desc" data-i18n="sp_desc">Yjun Play에 브랜드·게임 노출을 제안하고 싶다면 아래 양식을 보내 주세요. 같은 내용이 yjunclaude@gmail.com으로도 전달됩니다.</p>
+    <form id="spForm" class="sp-form" novalidate>
+      <label><span data-i18n="sp_company">회사·브랜드명</span><input id="spCompany" maxlength="120" required></label>
+      <label><span data-i18n="sp_email">회신 이메일</span><input id="spEmail" type="email" maxlength="120" required></label>
+      <label><span data-i18n="sp_area">희망 영역</span>
+        <select id="spArea">
+          <option value="slot" data-i18n="sp_area_slot">게임 카드 스폰서</option>
+          <option value="plan" data-i18n="sp_area_plan">시즌 랭킹 스폰서</option>
+          <option value="other" data-i18n="sp_area_other">기타 제안</option>
+        </select>
+      </label>
+      <label><span data-i18n="sp_message">문의 내용</span><textarea id="spMessage" rows="3" maxlength="1500" required></textarea></label>
+      <button id="spSubmit" class="btn btn-primary" type="submit" data-i18n="sp_submit">문의 보내기</button>
+    </form>
+    <p id="spMsg" class="form-msg" role="status"></p>
+    <a id="spMailto" class="mailto-link" href="mailto:yjunclaude@gmail.com" data-i18n="sp_mailto">또는 yjunclaude@gmail.com으로 메일 보내기</a>
+  </div>
+</div>
+
+<!-- PWA install banner -->
+<div id="pwaBanner" class="pwa-banner" hidden>
+  <button id="pwaAction" class="btn btn-primary btn-sm" type="button" data-i18n="pwa_install">📲 앱으로 설치</button>
+  <button id="pwaClose" class="icon-btn" type="button" aria-label="close">✕</button>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/assets/i18n.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

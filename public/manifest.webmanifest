@@ -1,0 +1,19 @@
+{
+  "name": "Yjun Play — 친구와 바로 대결하는 미니게임",
+  "short_name": "Yjun Play",
+  "description": "절대 못 누르는 버튼, 반응속도 & 5.00초 멈추기, 순간 기억 그리드. 점수를 뽑고 도전장 링크로 친구 기록을 깨는 무료 웹 미니게임 허브.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070a12",
+  "theme_color": "#070a12",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

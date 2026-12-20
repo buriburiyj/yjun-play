@@ -1,0 +1,7 @@
+name = "yjun-play"
+pages_build_output_dir = "public"
+compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "PLAY_KV"
+id = "487b9c1a8d4c4c308dd294e3973f1de4"
