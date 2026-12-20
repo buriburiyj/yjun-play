@@ -5,7 +5,7 @@
 /api/*
   Cache-Control: no-store
 /assets/*
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=0, must-revalidate
 /icons/*
   Cache-Control: public, max-age=86400
 /og-image.png

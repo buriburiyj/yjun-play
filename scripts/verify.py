@@ -46,6 +46,30 @@ def http_get(base, path):
     st, hd, txt = api(base, "GET", path)
     return st, hd, txt
 
+def lb_post(base, body, headers=None):
+    """POST /api/leaderboard; the 30/min per-IP limit is shared across the whole test run,
+    so wait out the 60s window and retry once if the burst trips it."""
+    st, hd, d = api_json(base, "POST", "/api/leaderboard", body, headers=headers)
+    if st == 429:
+        time.sleep(61)
+        st, hd, d = api_json(base, "POST", "/api/leaderboard", body, headers=headers)
+    return st, hd, d
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def api_noredirect(base, path):
+    url = base.rstrip("/") + path
+    req = urllib.request.Request(url, method="GET")
+    req.add_header("User-Agent", UA)
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(req, timeout=25) as r:
+            return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read().decode("utf-8", "replace")
+
 # ------------------------------------------------------------------ KV cleanup helpers
 def cf_kv_list(prefix=""):
     url = f"https://api.cloudflare.com/client/v4/accounts/{ACC}/storage/kv/namespaces/{NS}/keys?limit=1000"
@@ -68,7 +92,7 @@ def cf_kv_delete(key):
 
 def kv_cleanup():
     removed = []
-    for prefix in ("lb:", "sub:", "sponsor:"):
+    for prefix in ("lb:", "sub:", "sponsor:", "oauth_state:", "user:authtest-"):
         try:
             keys = cf_kv_list(prefix)
         except Exception as e:
@@ -262,7 +286,7 @@ def main():
         check("mobile 390x844 horizontal overflow 0", ov_m <= 0, ov_m)
         check("mobile 3 game cards", mp.locator(".game-card").count() == 3, mp.locator(".game-card").count())
         kc = mp.evaluate("Object.keys(I18N).map(k => [k, Object.keys(I18N[k]).length])")
-        check("i18n KO/EN/JA key counts equal (138)", all(c == 138 for _, c in kc) and len(kc) == 3, kc)
+        check("i18n KO/EN/JA key counts equal (181)", all(c == 181 for _, c in kc) and len(kc) == 3, kc)
         missing = mp.evaluate("""() => {
             const keys = new Set();
             document.querySelectorAll('[data-i18n],[data-i18n-ph],[data-i18n-aria]').forEach(n => {
@@ -287,6 +311,17 @@ def main():
         tb = mp.evaluate("""() => { const b = document.querySelector('.topbar'); const r = b.getBoundingClientRect();
             return {right: Math.round(r.right), vw: window.innerWidth, left: Math.round(r.left)}; }""")
         check("mobile topbar inside viewport", tb["left"] >= 0 and tb["right"] <= tb["vw"], tb)
+        # auth button + modal on mobile
+        check("mobile login button visible in header", mp.locator("#authBtn").is_visible() and mp.locator("#authBtn").inner_text().strip() == "로그인", mp.locator("#authArea").inner_text())
+        mp.click("#authBtn")
+        mp.wait_for_timeout(200)
+        check("mobile auth modal opens", mp.locator("#authOverlay").is_visible() and "로그인" in mp.locator("#authTitle").inner_text(), mp.locator("#authTitle").inner_text())
+        ov_a = mp.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
+        check("mobile auth modal overflow 0", ov_a <= 0, ov_a)
+        mp.screenshot(path=str(shots_dir / "mobile-auth-390x844.png"))
+        mp.click("#authClose")
+        mp.wait_for_timeout(150)
+        check("mobile auth modal closes", not mp.locator("#authOverlay").is_visible())
         # iOS PWA banner shows after delay
         mp.wait_for_timeout(1400)
         check("iOS PWA install banner visible", mp.locator("#pwaBanner").is_visible() and "홈 화면에 추가" in mp.locator("#pwaAction").inner_text(),
@@ -470,6 +505,85 @@ def main():
         dp.wait_for_timeout(150)
         check("challenge banner dismiss", not dp.locator("#challengeBanner").is_visible())
 
+        # ----- auth + cloud sync via UI (desktop; context already has local bests + challenge record)
+        dp.goto(base, wait_until="networkidle")
+        dp.wait_for_timeout(500)
+        dp.click("#authBtn")
+        dp.wait_for_timeout(200)
+        check("auth modal opens", dp.locator("#authOverlay").is_visible() and dp.locator("#authTitle").inner_text().strip() == "Yjun Play 로그인", dp.locator("#authTitle").inner_text())
+        ghref = dp.locator("#googleBtn").get_attribute("href") or ""
+        check("google button href start+origin+path", ghref.startswith("/api/auth/google/start?origin=") and "path=" in ghref, ghref[:90])
+        dp.click("#authTabSignup")
+        dp.wait_for_timeout(120)
+        check("signup tab shows confirm field", dp.locator("#authConfirmWrap").is_visible())
+        dp.screenshot(path=str(shots_dir / "desktop-auth-1280x900.png"))
+        acct_email = "authtest-play@example.com"
+        dp.fill("#authEmail", "bad-email")
+        dp.fill("#authPassword", "secret123")
+        dp.fill("#authPassword2", "secret123")
+        dp.click("#authSubmit")
+        dp.wait_for_timeout(150)
+        check("auth invalid email error", dp.locator("#authError").is_visible() and "이메일" in dp.locator("#authError").inner_text(), dp.locator("#authError").inner_text())
+        dp.fill("#authEmail", acct_email)
+        dp.fill("#authPassword", "secret123")
+        dp.fill("#authPassword2", "different")
+        dp.click("#authSubmit")
+        dp.wait_for_timeout(150)
+        check("auth password mismatch error", "달라요" in dp.locator("#authError").inner_text(), dp.locator("#authError").inner_text())
+        dp.fill("#authPassword2", "secret123")
+        dp.click("#authSubmit")
+        dp.wait_for_function("document.getElementById('accountChip') !== null", timeout=20000)
+        chip_txt = dp.locator("#accountChip").inner_text()
+        check("auth signup → header account chip (login button gone)", len(chip_txt.strip()) > 0 and dp.locator("#authBtn").count() == 0, chip_txt)
+        check("auth signed-in view: email + provider + sync label", dp.locator("#authSignedIn").is_visible() and dp.locator("#accountEmail").inner_text() == acct_email and "이메일" in dp.locator("#accountProvider").inner_text() and "동기화" in dp.locator("#accountSync").inner_text(), (dp.locator("#accountProvider").inner_text(), dp.locator("#accountSync").inner_text()))
+        dp.wait_for_timeout(1000)
+        prof = dp.evaluate("async () => { const r = await fetch('/api/profile', { headers: { Authorization: 'Bearer ' + localStorage.getItem('yp_token') } }); return r.json(); }")
+        check("profile sync: local best scores + challenge W/L uploaded", prof.get("ok") and prof["profile"]["best"]["button"] >= 1000 and prof["profile"]["record"]["win"] >= 1 and prof["profile"]["record"]["lose"] >= 1, prof.get("profile"))
+        dp.fill("#profileNick", "테스터플레이")
+        dp.click("#nickSave")
+        dp.wait_for_function("document.getElementById('profileMsg').classList.contains('ok')", timeout=5000)
+        check("nickname save via account modal", "저장" in dp.locator("#profileMsg").inner_text(), dp.locator("#profileMsg").inner_text())
+        check("header chip shows nickname", "테스터플레이" in dp.locator("#accountChip").inner_text(), dp.locator("#accountChip").inner_text())
+        prof = dp.evaluate("async () => { const r = await fetch('/api/profile', { headers: { Authorization: 'Bearer ' + localStorage.getItem('yp_token') } }); return r.json(); }")
+        check("profile sync: nickname persisted in KV", prof.get("ok") and prof["profile"]["nick"] == "테스터플레이", prof.get("profile", {}).get("nick"))
+        dp.click("#authClose")
+        dp.wait_for_timeout(150)
+        # reload → session + nickname restored from cloud
+        dp.goto(base, wait_until="networkidle")
+        dp.wait_for_function("document.getElementById('accountChip') !== null", timeout=10000)
+        dp.wait_for_timeout(500)
+        check("session persists after reload + cloud nickname restored", "테스터플레이" in dp.locator("#accountChip").inner_text(), dp.locator("#accountChip").inner_text())
+        # nickname auto-filled in result overlay; authed submit uses it and raises cloud best
+        dp.locator('[data-play="reflex"]').click()
+        dp.wait_for_selector("#rfArea", timeout=3000)
+        play_reflex(dp)
+        check("result overlay nickname auto-filled from account", dp.locator("#resNick").input_value() == "테스터플레이", dp.locator("#resNick").input_value())
+        dp.click("#resSubmit")
+        dp.wait_for_function("document.getElementById('resRankMsg').classList.contains('ok')", timeout=5000)
+        check("authed ranking submit uses profile nickname", "위" in dp.locator("#resRankMsg").inner_text(), dp.locator("#resRankMsg").inner_text())
+        dp.click("#resHome")
+        dp.wait_for_timeout(400)
+        # logout → header back to 로그인, token cleared, local records kept
+        dp.click("#accountChip")
+        dp.wait_for_timeout(150)
+        dp.click("#authLogoutBtn")
+        dp.wait_for_timeout(500)
+        check("logout returns header to 로그인 + clears token", dp.locator("#authBtn").count() == 1 and dp.evaluate("() => !localStorage.getItem('yp_token')"), dp.locator("#authArea").inner_text())
+        # login again → cloud profile restored
+        dp.click("#authBtn")
+        dp.wait_for_timeout(150)
+        dp.fill("#authEmail", acct_email)
+        dp.fill("#authPassword", "secret123")
+        dp.click("#authSubmit")
+        dp.wait_for_function("document.getElementById('accountChip') !== null", timeout=15000)
+        dp.wait_for_timeout(600)
+        check("re-login restores cloud nickname", "테스터플레이" in dp.locator("#accountChip").inner_text(), dp.locator("#accountChip").inner_text())
+        # the modal is already open in its signed-in view after login submit
+        dp.screenshot(path=str(shots_dir / "desktop-auth-account-1280x900.png"))
+        check("account modal shows best scores + challenge record", "테스터플레이" in dp.locator("#accountNick").inner_text() and dp.locator(".profile-row").count() == 3 and "승" in dp.locator("#profileRecord").inner_text(), dp.locator("#profileRecord").inner_text())
+        dp.click("#authClose")
+        dp.wait_for_timeout(150)
+
         check("desktop runtime errors 0 (console/page/HTTP>=400)", len(errors) == 0, errors[:6])
 
         # ============================================================== 3. mobile screenshot (after leaderboards populated)
@@ -499,7 +613,63 @@ def main():
     print("\n== API ==")
     if args.live_api:
         st, hd, d = api_json(base, "GET", "/api/health")
-        check("health ok + kv configured", st == 200 and d.get("ok") and d.get("kv_configured") and d.get("leaderboard_configured") and d.get("subscribe_configured") and d.get("sponsor_configured"), d)
+        check("health ok + kv/auth/google configured", st == 200 and d.get("ok") and d.get("kv_configured") and d.get("leaderboard_configured") and d.get("subscribe_configured") and d.get("sponsor_configured") and d.get("auth_configured") and d.get("google_configured"), d)
+
+        # ----- auth + profile API
+        acct = {"email": "authtest-api@example.com", "password": "secret123"}
+        st, hd, d = api_json(base, "POST", "/api/auth/register", {"email": "bad", "password": "secret123"})
+        check("register reject: invalid email", st == 400 and d.get("error") == "invalid_email", (st, d))
+        st, hd, d = api_json(base, "POST", "/api/auth/register", {"email": acct["email"], "password": "123"})
+        check("register reject: short password", st == 400 and d.get("error") == "password_too_short", (st, d))
+        st, hd, d = api_json(base, "POST", "/api/auth/register", acct)
+        check("register ok: token + user + empty profile", st == 200 and d.get("ok") and d.get("token") and d["user"]["email"] == acct["email"] and d["user"]["provider"] == "password" and d["profile"]["best"] == {"button": 0, "reflex": 0, "memory": 0}, {k: d.get(k) for k in ("ok", "email")})
+        token = d.get("token", "")
+        auth_h = {"Authorization": "Bearer " + token}
+        st, hd, d = api_json(base, "POST", "/api/auth/register", acct)
+        check("register duplicate → 409 email_taken", st == 409 and d.get("error") == "email_taken", (st, d))
+        st, hd, d = api_json(base, "GET", "/api/auth/me", headers=auth_h)
+        check("GET /api/auth/me with token → user + profile", st == 200 and d.get("ok") and d["user"]["email"] == acct["email"] and "profile" in d, (st, d.get("ok")))
+        st, hd, d = api_json(base, "GET", "/api/auth/me")
+        check("GET /api/auth/me no token → 401", st == 401 and d.get("error") == "unauthorized", (st, d))
+        st, hd, d = api_json(base, "GET", "/api/profile", headers=auth_h)
+        check("GET /api/profile empty profile", st == 200 and d["profile"]["nick"] == "" and d["profile"]["best"]["button"] == 0, (st, d))
+        st, hd, d = api_json(base, "PUT", "/api/profile", {"profile": {"nick": "번개손", "best": {"button": 900, "reflex": 1500}, "record": {"win": 2, "lose": 1, "tie": 1}, "byGame": {"button": {"win": 2, "lose": 1, "tie": 1}}}}, headers=auth_h)
+        check("PUT /api/profile saves nick/best/record", st == 200 and d.get("ok") and d["profile"]["nick"] == "번개손" and d["profile"]["best"]["button"] == 900 and d["profile"]["best"]["reflex"] == 1500 and d["profile"]["record"] == {"win": 2, "lose": 1, "tie": 1} and d["profile"]["byGame"]["button"]["win"] == 2, d.get("profile"))
+        st, hd, d = api_json(base, "PUT", "/api/profile", {"nick": "번개손", "best": {"button": 100}, "record": {"win": 1}}, headers=auth_h)
+        check("PUT /api/profile max-merge: lower score/record never lowers", st == 200 and d["profile"]["best"]["button"] == 900 and d["profile"]["record"]["win"] == 2, d.get("profile"))
+        st, hd, d = api_json(base, "PUT", "/api/profile", {"profile": {"nick": "시발놈"}}, headers=auth_h)
+        check("PUT /api/profile rejects profane nick (keeps old)", st == 200 and d["profile"]["nick"] == "번개손", d.get("profile", {}).get("nick"))
+        st, hd, d = api_json(base, "PUT", "/api/profile", {"profile": {"best": {"memory": 99999, "reflex": -50}}}, headers=auth_h)
+        check("PUT /api/profile clamps scores to game range", st == 200 and d["profile"]["best"]["memory"] == 2000 and d["profile"]["best"]["reflex"] == 1500 and d["profile"]["best"]["button"] == 900, d.get("profile", {}).get("best"))
+        st, hd, d = api_json(base, "PUT", "/api/profile", {"nick": "x"}, headers={"Authorization": "Bearer wrong"})
+        check("PUT /api/profile bad token → 401", st == 401 and d.get("error") == "unauthorized", (st, d))
+        st, hd, d = api_json(base, "POST", "/api/auth/login", {"email": acct["email"], "password": "wrongpw"})
+        check("login wrong password → 401", st == 401 and d.get("error") == "invalid_credentials", (st, d))
+        st, hd, d = api_json(base, "POST", "/api/auth/login", {"email": "nobody@example.com", "password": "secret123"})
+        check("login unknown email → 401", st == 401 and d.get("error") == "invalid_credentials", (st, d))
+        st, hd, d = api_json(base, "POST", "/api/auth/login", acct)
+        check("login ok → token + stored profile", st == 200 and d.get("ok") and d.get("token") and d["profile"]["nick"] == "번개손", (st, d.get("ok")))
+        token2 = d.get("token", "")
+        st, hd, d = api_json(base, "POST", "/api/auth/logout", headers=auth_h)
+        check("logout ok", st == 200 and d.get("ok"), (st, d))
+        st, hd, d = api_json(base, "GET", "/api/auth/me", headers=auth_h)
+        check("token invalid after logout (pv bump)", st == 401, st)
+        st, hd, d = api_json(base, "GET", "/api/auth/me", headers={"Authorization": "Bearer " + token2})
+        check("other session token also invalid after logout", st == 401, st)
+        # Google OAuth start / callback errors
+        st, hd, _ = api_noredirect(base, "/api/auth/google/start?origin=" + urllib.parse.quote(origin) + "&path=/")
+        loc = hd.get("location", "")
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
+        check("Google start 302 → accounts.google.com with client_id/redirect_uri/state", st == 302 and loc.startswith("https://accounts.google.com/o/oauth2/v2/auth?") and qs.get("client_id") == ["1078489061668-aibi937hhordii6jb5ph1dgb9i00nk4o.apps.googleusercontent.com"] and qs.get("redirect_uri") == [origin + "/api/auth/google/callback"] and len(qs.get("state", [""])[0]) == 48 and qs.get("scope") == ["openid email profile"], loc[:160])
+        try:
+            state_keys = cf_kv_list("oauth_state:")
+        except Exception:
+            state_keys = []
+        check("Google start stores oauth_state (10 min TTL) in KV", len(state_keys) >= 1, len(state_keys))
+        st, hd, _ = api_noredirect(base, "/api/auth/google/callback?code=x&state=badstate")
+        check("Google callback invalid state → site #auth_error=invalid_state", st == 302 and hd.get("location", "") == origin + "/#auth_error=invalid_state", hd.get("location"))
+        st, hd, _ = api_noredirect(base, "/api/auth/google/callback?error=access_denied")
+        check("Google callback error param → site #auth_error=access_denied", st == 302 and hd.get("location", "") == origin + "/#auth_error=access_denied", hd.get("location"))
 
         st, hd, d = api_json(base, "GET", "/api/leaderboard")
         check("GET leaderboard all boards", st == 200 and d.get("ok") and set(d.get("boards", {}).keys()) == {"button", "reflex", "memory"}, list(d.get("boards", {}).keys()))
@@ -512,9 +682,9 @@ def main():
         check("GET button board contains UI entry", "테스터버튼" in names, names)
 
         # valid posts + sorting
-        st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "button", "name": "테스트하나", "score": 777})
+        st, hd, d = lb_post(base, {"game": "button", "name": "테스트하나", "score": 777})
         check("POST leaderboard valid (777)", st == 200 and d.get("ok") and d.get("in_top") and d.get("rank") >= 1, d)
-        st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "button", "name": "테스트둘", "score": 900})
+        st, hd, d = lb_post(base, {"game": "button", "name": "테스트둘", "score": 900})
         check("POST leaderboard valid 900 ranks below UI record", st == 200 and d.get("in_top") and d.get("rank") == 2 and d["top"][1]["name"] == "테스트둘" and d["top"][1]["score"] == 900, (d.get("rank"), d.get("top", [])[:3]))
         st, hd, d = api_json(base, "GET", "/api/leaderboard?game=button")
         top = d.get("top", [])
@@ -523,7 +693,7 @@ def main():
 
         # top 10 cap (reflex, 11 posts)
         for i in range(1, 12):
-            st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "reflex", "name": f"상위{i:02d}", "score": 100 * i})
+            st, hd, d = lb_post(base, {"game": "reflex", "name": f"상위{i:02d}", "score": 100 * i})
         st, hd, d = api_json(base, "GET", "/api/leaderboard?game=reflex")
         rtop = d.get("top", [])
         rnames = [e["name"] for e in rtop]
@@ -548,16 +718,25 @@ def main():
             ("string score", {"game": "memory", "name": "테스트", "score": "abc"}, "invalid_score"),
         ]
         for label, body, err in bad_cases:
-            st, hd, d = api_json(base, "POST", "/api/leaderboard", body)
+            st, hd, d = lb_post(base, body)
             check(f"POST leaderboard reject: {label}", st == 400 and d.get("error") == err, (st, d))
-        st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "memory", "name": "경계값", "score": 2000})
+        st, hd, d = lb_post(base, {"game": "memory", "name": "경계값", "score": 2000})
         check("POST memory max boundary 2000 ok", st == 200 and d.get("ok"), (st, d.get("error")))
-        st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "button", "name": "경계값", "score": 1200})
+        st, hd, d = lb_post(base, {"game": "button", "name": "경계값", "score": 1200})
         check("POST button max boundary 1200 ok", st == 200 and d.get("ok"), (st, d.get("error")))
-        st, hd, d = api_json(base, "POST", "/api/leaderboard", {"game": "button", "name": "가" * 12, "score": 100})
+        st, hd, d = lb_post(base, {"game": "button", "name": "가" * 12, "score": 100})
         ok12 = st == 200
-        st2, hd2, d2 = api_json(base, "POST", "/api/leaderboard", {"game": "button", "name": "가" * 13, "score": 100})
+        st2, hd2, d2 = lb_post(base, {"game": "button", "name": "가" * 13, "score": 100})
         check("name length: 12 accepted / 13 rejected", ok12 and st2 == 400, (st, st2))
+
+        # authed leaderboard submit: fills nick from profile + raises cloud best (run after plain board tests)
+        st, hd, d = api_json(base, "POST", "/api/auth/login", acct)
+        auth_h = {"Authorization": "Bearer " + d.get("token", "")}
+        st, hd, d = lb_post(base, {"game": "button", "name": "", "score": 1100}, headers=auth_h)
+        pairs = [(e.get("name"), e.get("score")) for e in d.get("top", [])]
+        check("authed leaderboard POST fills nick from profile", st == 200 and d.get("ok") and ("번개손", 1100) in pairs, (st, pairs[:4]))
+        st, hd, d = api_json(base, "GET", "/api/profile", headers=auth_h)
+        check("authed leaderboard POST raises profile best", st == 200 and d["profile"]["best"]["button"] == 1100, d.get("profile", {}).get("best"))
 
         # method / 404 / CORS
         st, hd, d = api_json(base, "GET", "/api/subscribe")
@@ -606,7 +785,7 @@ def main():
     boards = d.get("boards", {})
     check("KV cleanup: all boards empty", st == 200 and all(len(v) == 0 for v in boards.values()), {k: len(v) for k, v in boards.items()})
     try:
-        leftover = sum(len(cf_kv_list(p)) for p in ("lb:", "sub:", "sponsor:"))
+        leftover = sum(len(cf_kv_list(p)) for p in ("lb:", "sub:", "sponsor:", "oauth_state:", "user:authtest-"))
     except Exception:
         leftover = -1
     check("KV cleanup: no leftover test keys", leftover == 0, leftover)

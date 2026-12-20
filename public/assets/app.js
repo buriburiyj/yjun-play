@@ -23,7 +23,9 @@
     highlight: null,
     lastResult: null,
     pwaMode: null,
-    active: null
+    active: null,
+    record: { win: 0, lose: 0, tie: 0, byGame: {} },
+    auth: { token: null, user: null, profile: null, tab: "login", syncState: "off", syncTimer: null, fromHash: false }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -79,6 +81,8 @@
       $("pwaAction").textContent = t(state.pwaMode === "ios" ? "pwa_ios" : "pwa_install");
     }
     updateChallengeBanners();
+    renderAuthHeader();
+    updateAuthDialogView();
   }
 
   function setLang(lang) {
@@ -277,6 +281,16 @@
       state.best[g] = result.score;
       saveJSON("yp_best", state.best);
     }
+    var c = state.challenge;
+    if (c && c.game === g) {
+      var outcome = result.score > c.score ? "win" : (result.score === c.score ? "tie" : "lose");
+      state.record[outcome] = (state.record[outcome] || 0) + 1;
+      if (!state.record.byGame) state.record.byGame = {};
+      if (!state.record.byGame[g]) state.record.byGame[g] = { win: 0, lose: 0, tie: 0 };
+      state.record.byGame[g][outcome] = (state.record.byGame[g][outcome] || 0) + 1;
+      saveRecord();
+    }
+    if (state.auth.token && state.auth.user) scheduleSync();
     paintGameBar();
     state.lastResult = result;
     state.lastEntry = null;
@@ -377,6 +391,7 @@
           state.highlight = { game: r.game, name: v.name, score: r.score };
           if (data.top) state.lb[r.game] = data.top;
           renderLb();
+          if (state.auth.token && state.auth.user) scheduleSync();
           msg.textContent = data.in_top ? t("res_rank_ok", { rank: data.rank }) : t("res_rank_out");
           msg.className = "form-msg ok";
           btn.textContent = t("res_registered");
@@ -1290,6 +1305,417 @@
     });
   }
 
+  /* ================================================================ auth + cloud profile */
+  function loadRecord() {
+    var r = loadJSON("yp_record", null);
+    var out = { win: 0, lose: 0, tie: 0, byGame: {} };
+    GAME_ORDER.forEach(function (g) { out.byGame[g] = { win: 0, lose: 0, tie: 0 }; });
+    if (r && typeof r === "object") {
+      ["win", "lose", "tie"].forEach(function (k) { out[k] = Math.max(0, Math.round(Number(r[k]) || 0)); });
+      GAME_ORDER.forEach(function (g) {
+        var src = r.byGame && r.byGame[g];
+        if (src) ["win", "lose", "tie"].forEach(function (k) { out.byGame[g][k] = Math.max(0, Math.round(Number(src[k]) || 0)); });
+      });
+    }
+    return out;
+  }
+  function saveRecord() { saveJSON("yp_record", state.record); }
+  function maxRecord(a, b) {
+    var out = { win: 0, lose: 0, tie: 0, byGame: {} };
+    ["win", "lose", "tie"].forEach(function (k) { out[k] = Math.max((a && a[k]) || 0, (b && b[k]) || 0); });
+    GAME_ORDER.forEach(function (g) {
+      out.byGame[g] = {};
+      ["win", "lose", "tie"].forEach(function (k) {
+        out.byGame[g][k] = Math.max(
+          (a && a.byGame && a.byGame[g] && a.byGame[g][k]) || 0,
+          (b && b.byGame && b.byGame[g] && b.byGame[g][k]) || 0
+        );
+      });
+    });
+    return out;
+  }
+  function bestTotal() {
+    var s = 0;
+    GAME_ORDER.forEach(function (g) { s += Number(state.best[g]) || 0; });
+    return s;
+  }
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function profilePayload() {
+    return {
+      nick: state.nick || "",
+      best: { button: Number(state.best.button) || 0, reflex: Number(state.best.reflex) || 0, memory: Number(state.best.memory) || 0 },
+      record: { win: state.record.win || 0, lose: state.record.lose || 0, tie: state.record.tie || 0 },
+      byGame: state.record.byGame || {}
+    };
+  }
+  function setSyncLabel() {
+    var elSync = $("accountSync");
+    if (!elSync) return;
+    if (!state.auth.user) { elSync.textContent = ""; return; }
+    if (state.auth.syncState === "saving") elSync.textContent = t("auth_sync_saving");
+    else if (state.auth.syncState === "error") elSync.textContent = t("auth_sync_off");
+    else elSync.textContent = t("auth_sync_ok");
+    elSync.style.color = state.auth.syncState === "error" ? "var(--amber)" : "var(--lime)";
+  }
+  function scheduleSync() {
+    if (!state.auth.token || !state.auth.user) return;
+    state.auth.syncState = "saving";
+    setSyncLabel();
+    clearTimeout(state.auth.syncTimer);
+    state.auth.syncTimer = setTimeout(syncNow, 600);
+  }
+  function syncNow() {
+    var token = state.auth.token;
+    if (!token) return;
+    fetch("/api/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ profile: profilePayload() })
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false }; }).then(function (d) { if (d && typeof d === "object") d._status = r.status; return d; });
+    }).then(function (data) {
+      if (state.auth.token !== token) return;
+      if (data && data.ok && data.profile) {
+        state.auth.profile = data.profile;
+        state.auth.syncState = "ok";
+        setSyncLabel();
+      } else if (data && data._status === 401) {
+        clearAuthLocal();
+      } else {
+        state.auth.syncState = "error";
+        setSyncLabel();
+      }
+    }).catch(function () {
+      if (state.auth.token === token) { state.auth.syncState = "error"; setSyncLabel(); }
+    });
+  }
+  function applyUserData(user, profile) {
+    state.auth.user = user || null;
+    state.auth.profile = profile || null;
+    if (profile) {
+      if (typeof profile.nick === "string" && profile.nick) state.nick = profile.nick;
+      if (profile.best) {
+        GAME_ORDER.forEach(function (g) {
+          var v = Number(profile.best[g]) || 0;
+          if (v > (Number(state.best[g]) || 0)) state.best[g] = v;
+        });
+      }
+      if (profile.record) state.record = maxRecord(state.record, profile);
+    }
+    saveJSON("yp_best", state.best);
+    saveRecord();
+    if (state.nick) { try { localStorage.setItem("yp_nick", state.nick); } catch (_) {} }
+    state.auth.syncState = "ok";
+    if (state.nick && $("resNick") && !$("resultOverlay").hidden) $("resNick").value = state.nick;
+    renderCards();
+    if (state.view === "game") paintGameBar();
+    renderAuthHeader();
+    updateAuthDialogView();
+    scheduleSync();
+  }
+  function clearAuthLocal() {
+    state.auth.token = null;
+    state.auth.user = null;
+    state.auth.profile = null;
+    state.auth.syncState = "off";
+    clearTimeout(state.auth.syncTimer);
+    try { localStorage.removeItem("yp_token"); } catch (_) {}
+    renderAuthHeader();
+    updateAuthDialogView();
+  }
+  function avatarHtml(user) {
+    var display = state.nick || (user && (user.name || user.email)) || "?";
+    var initial = String(display).trim().charAt(0).toUpperCase() || "?";
+    if (user && user.picture) return '<img src="' + escHtml(user.picture) + '" alt="" referrerpolicy="no-referrer">';
+    return escHtml(initial);
+  }
+  function bindAvatarFallback(scope, user) {
+    if (!scope || !user || !user.picture) return;
+    var img = scope.querySelector("img");
+    if (!img) return;
+    img.addEventListener("error", function () {
+      var parent = img.parentNode;
+      if (parent) parent.textContent = String(state.nick || user.name || user.email || "?").trim().charAt(0).toUpperCase() || "?";
+    });
+  }
+  function renderAuthHeader() {
+    var area = $("authArea");
+    if (!area) return;
+    var u = state.auth.user;
+    if (!u) {
+      area.innerHTML = '<button type="button" class="auth-pill" id="authBtn">' + escHtml(t("auth_login")) + "</button>";
+      var b = $("authBtn");
+      if (b) b.addEventListener("click", function () { openAuthDialog("login"); });
+      return;
+    }
+    var label = state.nick || String(u.email || "").split("@")[0];
+    var total = bestTotal();
+    area.innerHTML = '<button type="button" class="account-chip" id="accountChip" aria-label="' + escHtml(t("auth_account_aria")) + '">' +
+      '<span class="avatar" aria-hidden="true">' + avatarHtml(u) + "</span>" +
+      '<span class="auth-nick">' + escHtml(label) + "</span>" +
+      (total > 0 ? '<span class="auth-total" aria-hidden="true">🏆 ' + escHtml(fmt(total)) + "</span>" : "") +
+      "</button>";
+    bindAvatarFallback(area, u);
+    var chip = $("accountChip");
+    if (chip) chip.addEventListener("click", function () { openAuthDialog(); });
+  }
+  function renderProfileSummary() {
+    var box = $("profileBest");
+    if (box) {
+      box.textContent = "";
+      GAME_ORDER.forEach(function (g) {
+        var row = el("div", "profile-row");
+        row.appendChild(el("span", "", GAME_META[g].emoji + " " + t(GAME_META[g].titleKey)));
+        var v = state.best[g];
+        row.appendChild(el("b", "", v ? fmt(v) + " " + t("score_unit") : t("best_none")));
+        box.appendChild(row);
+      });
+    }
+    var rb = $("profileRecord");
+    if (rb) {
+      rb.textContent = "";
+      var rec = state.record || { win: 0, lose: 0, tie: 0, byGame: {} };
+      rb.appendChild(el("div", "rec-total", t("auth_record_line", { w: rec.win || 0, t: rec.tie || 0, l: rec.lose || 0 })));
+      var games = el("div", "rec-games");
+      GAME_ORDER.forEach(function (g) {
+        var gr = (rec.byGame && rec.byGame[g]) || { win: 0, lose: 0, tie: 0 };
+        if ((gr.win || 0) + (gr.lose || 0) + (gr.tie || 0) > 0) {
+          games.appendChild(el("span", "", GAME_META[g].emoji + " " + t("auth_record_line", { w: gr.win || 0, t: gr.tie || 0, l: gr.lose || 0 })));
+        }
+      });
+      if (games.childNodes.length) rb.appendChild(games);
+    }
+  }
+  function updateAuthDialogView() {
+    var signedIn = !!state.auth.user;
+    var so = $("authSignedOut"), si = $("authSignedIn");
+    if (so) so.hidden = signedIn;
+    if (si) si.hidden = !signedIn;
+    var title = $("authTitle");
+    if (title) title.textContent = t(signedIn ? "auth_account_title" : "auth_title");
+    var sub = $("authSub");
+    if (sub) { sub.hidden = signedIn; sub.textContent = t("auth_sub"); }
+    document.querySelectorAll(".auth-tab").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-auth-tab") === state.auth.tab);
+    });
+    var cw = $("authConfirmWrap");
+    if (cw) cw.hidden = state.auth.tab !== "signup";
+    var submit = $("authSubmit");
+    if (submit && !submit.disabled) submit.textContent = t(state.auth.tab === "signup" ? "auth_tab_signup" : "auth_tab_login");
+    var pw = $("authPassword");
+    if (pw) pw.setAttribute("autocomplete", state.auth.tab === "signup" ? "new-password" : "current-password");
+    if (signedIn) {
+      var u = state.auth.user;
+      var nickEl = $("accountNick"); if (nickEl) nickEl.textContent = state.nick || String(u.email || "").split("@")[0];
+      var em = $("accountEmail"); if (em) em.textContent = u.email || "";
+      var pr = $("accountProvider"); if (pr) pr.textContent = t(u.provider === "google" ? "auth_provider_google" : "auth_provider_password");
+      var av = $("accountAvatar"); if (av) { av.innerHTML = avatarHtml(u); bindAvatarFallback(av, u); }
+      var pn = $("profileNick"); if (pn && document.activeElement !== pn) pn.value = state.nick || "";
+      renderProfileSummary();
+      setSyncLabel();
+    }
+  }
+  function openAuthDialog(tab) {
+    if (tab && (tab === "login" || tab === "signup")) state.auth.tab = tab;
+    var err = $("authError"); if (err) { err.hidden = true; err.textContent = ""; }
+    var pmsg = $("profileMsg"); if (pmsg) { pmsg.textContent = ""; pmsg.className = "form-msg"; }
+    updateAuthDialogView();
+    var g = $("googleBtn");
+    if (g) g.setAttribute("href", "/api/auth/google/start?origin=" + encodeURIComponent(location.origin) + "&path=" + encodeURIComponent(location.pathname + location.search));
+    var ov = $("authOverlay");
+    if (ov) ov.hidden = false;
+    if (!state.auth.user) { var em = $("authEmail"); if (em) em.focus(); }
+  }
+  function closeAuthDialog() { var ov = $("authOverlay"); if (ov) ov.hidden = true; }
+  function showAuthError(key) {
+    var err = $("authError");
+    if (!err) return;
+    err.textContent = key ? t(key) : "";
+    err.hidden = !key;
+  }
+  function authErrKey(code) {
+    var map = {
+      invalid_email: "auth_err_invalid_email",
+      password_too_short: "auth_err_password_too_short",
+      password_mismatch: "auth_err_password_mismatch",
+      email_taken: "auth_err_email_taken",
+      use_google: "auth_err_use_google",
+      invalid_credentials: "auth_err_invalid_credentials",
+      rate_limited: "auth_err_rate_limited",
+      auth_not_configured: "auth_err_not_configured",
+      kv_not_bound: "auth_err_not_configured"
+    };
+    return map[code] || "auth_err_generic";
+  }
+  function setAuthBusy(busy) {
+    var btn = $("authSubmit");
+    if (!btn) return;
+    btn.disabled = !!busy;
+    btn.textContent = busy ? t("auth_working") : t(state.auth.tab === "signup" ? "auth_tab_signup" : "auth_tab_login");
+  }
+  function submitAuth() {
+    var tab = state.auth.tab === "signup" ? "signup" : "login";
+    var email = String($("authEmail").value || "").trim().toLowerCase();
+    var pw = String($("authPassword").value || "");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { showAuthError("auth_err_invalid_email"); return; }
+    if (pw.length < 6) { showAuthError("auth_err_password_too_short"); return; }
+    if (tab === "signup" && pw !== String($("authPassword2").value || "")) { showAuthError("auth_err_password_mismatch"); return; }
+    showAuthError("");
+    setAuthBusy(true);
+    fetch("/api/auth/" + (tab === "signup" ? "register" : "login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: pw })
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: "bad_response" }; }).then(function (d) { if (d && typeof d === "object") d._status = r.status; return d; });
+    }).then(function (data) {
+      setAuthBusy(false);
+      if (data && data.ok && data.token) {
+        state.auth.token = data.token;
+        try { localStorage.setItem("yp_token", data.token); } catch (_) {}
+        $("authPassword").value = "";
+        if ($("authPassword2")) $("authPassword2").value = "";
+        applyUserData(data.user, data.profile);
+        updateAuthDialogView();
+        showToast(t(tab === "signup" ? "auth_welcome" : "auth_welcome_back"));
+      } else {
+        showAuthError(authErrKey(data && data.error));
+      }
+    }).catch(function () {
+      setAuthBusy(false);
+      showAuthError("auth_err_generic");
+    });
+  }
+  function doLogout() {
+    var token = state.auth.token;
+    if (token) {
+      fetch("/api/auth/logout", { method: "POST", headers: { "Authorization": "Bearer " + token } }).catch(function () {});
+    }
+    clearAuthLocal();
+    closeAuthDialog();
+    showToast(t("auth_logged_out"));
+  }
+  function saveNick(ev) {
+    if (ev) ev.preventDefault();
+    var input = $("profileNick");
+    var msg = $("profileMsg");
+    var v = validateNick(input.value);
+    if (!v.ok) {
+      msg.textContent = t("res_nick_needed");
+      msg.className = "form-msg err";
+      input.focus();
+      return;
+    }
+    state.nick = v.name;
+    try { localStorage.setItem("yp_nick", state.nick); } catch (_) {}
+    if ($("resNick") && !$("resultOverlay").hidden) $("resNick").value = state.nick;
+    renderCards();
+    renderAuthHeader();
+    if (!state.auth.token) {
+      updateAuthDialogView();
+      msg.textContent = t("auth_nick_saved");
+      msg.className = "form-msg ok";
+      return;
+    }
+    var token = state.auth.token;
+    state.auth.syncState = "saving";
+    setSyncLabel();
+    clearTimeout(state.auth.syncTimer);
+    fetch("/api/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ profile: profilePayload() })
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false }; }).then(function (d) { if (d && typeof d === "object") d._status = r.status; return d; });
+    }).then(function (data) {
+      if (state.auth.token !== token) return;
+      if (data && data.ok && data.profile) {
+        state.auth.profile = data.profile;
+        if (data.profile.nick !== state.nick) {
+          state.nick = data.profile.nick || "";
+          msg.textContent = t("res_nick_bad");
+          msg.className = "form-msg err";
+        } else {
+          msg.textContent = t("auth_nick_saved");
+          msg.className = "form-msg ok";
+        }
+        state.auth.syncState = "ok";
+        renderAuthHeader();
+        updateAuthDialogView();
+      } else if (data && data._status === 401) {
+        clearAuthLocal();
+      } else {
+        state.auth.syncState = "error";
+        msg.textContent = t("auth_sync_off");
+        msg.className = "form-msg err";
+        setSyncLabel();
+      }
+    }).catch(function () {
+      if (state.auth.token === token) {
+        state.auth.syncState = "error";
+        msg.textContent = t("auth_sync_off");
+        msg.className = "form-msg err";
+        setSyncLabel();
+      }
+    });
+  }
+  function consumeAuthHash() {
+    var h = String(location.hash || "").replace(/^#/, "");
+    if (!h) return false;
+    var parts = h.split("&");
+    var token = null, errCode = null;
+    parts.forEach(function (p) {
+      if (p.indexOf("auth=") === 0) token = decodeURIComponent(p.slice(5));
+      else if (p.indexOf("auth_error=") === 0) errCode = decodeURIComponent(p.slice(11));
+    });
+    if (!token && !errCode) return false;
+    if (token) {
+      state.auth.token = token;
+      try { localStorage.setItem("yp_token", token); } catch (_) {}
+    }
+    if (errCode) showToast(t("auth_err_google"));
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+    return !!token;
+  }
+  function bootstrapAuth() {
+    if (!state.auth.token) return;
+    var token = state.auth.token;
+    fetch("/api/auth/me", { headers: { "Authorization": "Bearer " + token } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }).then(function (d) { if (d && typeof d === "object") d._status = r.status; return d; }); })
+      .then(function (data) {
+        if (state.auth.token !== token) return;
+        if (data && data.ok && data.user) {
+          applyUserData(data.user, data.profile);
+          if (state.auth.fromHash) showToast(t("auth_cloud_restored"));
+        } else if (data && data._status === 401) {
+          clearAuthLocal();
+        }
+      })
+      .catch(function () {});
+  }
+  function initAuth() {
+    state.record = loadRecord();
+    try { state.auth.token = localStorage.getItem("yp_token") || null; } catch (_) { state.auth.token = null; }
+    state.auth.fromHash = consumeAuthHash();
+    $("authClose").addEventListener("click", closeAuthDialog);
+    $("authOverlay").addEventListener("click", function (ev) { if (ev.target === $("authOverlay")) closeAuthDialog(); });
+    document.querySelectorAll(".auth-tab").forEach(function (b) {
+      b.addEventListener("click", function () {
+        state.auth.tab = b.getAttribute("data-auth-tab") === "signup" ? "signup" : "login";
+        showAuthError("");
+        updateAuthDialogView();
+      });
+    });
+    $("authForm").addEventListener("submit", function (ev) { ev.preventDefault(); submitAuth(); });
+    $("nickForm").addEventListener("submit", saveNick);
+    $("authLogoutBtn").addEventListener("click", doLogout);
+    bootstrapAuth();
+  }
+
   /* ================================================================ PWA */
   var deferredPrompt = null;
   function initPwa() {
@@ -1397,12 +1823,14 @@
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         if (!$("sponsorOverlay").hidden) $("sponsorOverlay").hidden = true;
+        if (!$("authOverlay").hidden) closeAuthDialog();
       }
     });
 
     initSubscribe();
     initSponsor();
     initPwa();
+    initAuth();
     applyI18n();
     renderHub();
     loadLb();

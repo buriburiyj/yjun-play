@@ -1,17 +1,17 @@
 {
   "base": "https://yjun-play.pages.dev/",
-  "time": "2026-12-20 20:53:30",
+  "time": "2026-12-20 21:26:19",
   "games": {
     "button": {
       "score_text": "1,036",
       "title": "10단계 완전 정복!",
-      "details": "통과한 단계: 10/10\n기록 시간: 8.6초",
+      "details": "통과한 단계: 10/10\n기록 시간: 8.7초",
       "challenge_url": "https://yjun-play.pages.dev/?game=button&challenger=%ED%85%8C%EC%8A%A4%ED%84%B0%EB%B2%84%ED%8A%BC&score=1036"
     },
     "reflex": {
-      "score_text": "1,613",
+      "score_text": "1,679",
       "title": "반응속도 & 타이머 테스트 완료",
-      "details": "반응속도 평균: 332ms (668점)\n5.00초 멈추기: 5.044초 · 오차 +44ms (945점)"
+      "details": "반응속도 평균: 259ms (741점)\n5.00초 멈추기: 5.050초 · 오차 +50ms (938점)"
     },
     "memory": {
       "score_text": "340",
@@ -21,7 +21,7 @@
     "challenge_win": {
       "score_text": "1,036",
       "title": "10단계 완전 정복!",
-      "details": "통과한 단계: 10/10\n기록 시간: 8.6초"
+      "details": "통과한 단계: 10/10\n기록 시간: 8.7초"
     },
     "challenge_lose": {
       "score_text": "1,036",
@@ -30,7 +30,7 @@
     }
   },
   "api": {
-    "sponsor_id": "sp_mxvsgl70_8949fbb274",
+    "sponsor_id": "sp_mxvtng9d_8e4afb0b9e",
     "passed": true
   },
   "cleanup": {
@@ -40,9 +40,12 @@
       "lb:reflex",
       "sub:test-play@example.com",
       "sub:test-sub@example.com",
-      "sponsor:sp_mxvsfw0t_47d6d64cb2",
-      "sponsor:sp_mxvsgl70_8949fbb274",
-      "sponsor:sp_mxvsglh9_9a3680c10a"
+      "sponsor:sp_mxvtm6xn_9d6091b3a3",
+      "sponsor:sp_mxvtng9d_8e4afb0b9e",
+      "sponsor:sp_mxvtnglt_b9378289f2",
+      "oauth_state:aa902e16065149c09e544e7eac4dc5c670c5922bcb6ea831",
+      "user:authtest-api@example.com",
+      "user:authtest-play@example.com"
     ],
     "leftover": 0
   },
@@ -57,11 +60,15 @@
     ]
   },
   "shots": [
+    "18-google-login-live.png",
+    "desktop-auth-1280x900.png",
+    "desktop-auth-account-1280x900.png",
     "desktop-hub-1280x900.png",
+    "mobile-auth-390x844.png",
     "mobile-game-button-390x844.png",
     "mobile-hub-390x844.png"
   ],
-  "passed": 118,
-  "total": 118,
+  "passed": 163,
+  "total": 163,
   "failed": []
 }

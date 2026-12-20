@@ -5,3 +5,6 @@ compatibility_date = "2024-11-01"
 [[kv_namespaces]]
 binding = "PLAY_KV"
 id = "487b9c1a8d4c4c308dd294e3973f1de4"
+
+[vars]
+GOOGLE_CLIENT_ID = "1078489061668-aibi937hhordii6jb5ph1dgb9i00nk4o.apps.googleusercontent.com"

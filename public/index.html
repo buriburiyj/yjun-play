@@ -73,6 +73,7 @@
     </button>
     <div class="top-actions">
       <a class="yt-chip" href="https://www.youtube.com/@yjunlab_official" target="_blank" rel="noopener" data-i18n="yt_cta">▶ Yjun Lab 쇼츠 보기</a>
+      <div class="auth-area" id="authArea"></div>
       <div class="lang-switch" role="group" aria-label="language" data-i18n-aria="lang_label">
         <button type="button" data-lang="ko">KO</button>
         <button type="button" data-lang="en">EN</button>
@@ -177,6 +178,73 @@
     </form>
     <p id="spMsg" class="form-msg" role="status"></p>
     <a id="spMailto" class="mailto-link" href="mailto:yjunclaude@gmail.com" data-i18n="sp_mailto">또는 yjunclaude@gmail.com으로 메일 보내기</a>
+  </div>
+</div>
+
+<!-- auth / account modal -->
+<div id="authOverlay" class="overlay" hidden>
+  <div class="modal-card auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button id="authClose" class="icon-btn modal-close" type="button" aria-label="close">✕</button>
+    <h2 id="authTitle" data-i18n="auth_title">Yjun Play 로그인</h2>
+    <p id="authSub" class="modal-desc" data-i18n="auth_sub">닉네임·최고 기록·도전 전적을 기기 간에 동기화해요.</p>
+
+    <div id="authSignedOut">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="authTabLogin" data-auth-tab="login" data-i18n="auth_tab_login">로그인</button>
+        <button type="button" class="auth-tab" id="authTabSignup" data-auth-tab="signup" data-i18n="auth_tab_signup">회원가입</button>
+      </div>
+      <form id="authForm" novalidate>
+        <label class="auth-field">
+          <span data-i18n="auth_email">이메일</span>
+          <input type="email" id="authEmail" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="off" data-i18n-ph="auth_email_ph" placeholder="you@example.com">
+        </label>
+        <label class="auth-field">
+          <span data-i18n="auth_password">비밀번호</span>
+          <input type="password" id="authPassword" autocomplete="current-password" data-i18n-ph="auth_password_ph" placeholder="6자 이상">
+        </label>
+        <label class="auth-field" id="authConfirmWrap" hidden>
+          <span data-i18n="auth_password2">비밀번호 확인</span>
+          <input type="password" id="authPassword2" autocomplete="new-password" data-i18n-ph="auth_password2_ph" placeholder="한 번 더 입력">
+        </label>
+        <p class="form-msg err auth-error" id="authError" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary auth-submit" id="authSubmit">로그인</button>
+      </form>
+      <div class="auth-or"><span data-i18n="auth_or">또는</span></div>
+      <a class="btn google-btn" id="googleBtn" href="/api/auth/google/start">
+        <span class="google-g" aria-hidden="true">G</span>
+        <span data-i18n="auth_google">Google로 계속하기</span>
+      </a>
+      <p class="auth-note" data-i18n="auth_note">비밀번호는 PBKDF2-SHA256 해시로만 저장돼요. 로그아웃해도 이 기기의 닉네임·기록은 남아요.</p>
+    </div>
+
+    <div id="authSignedIn" hidden>
+      <div class="account-id">
+        <span class="avatar lg" id="accountAvatar" aria-hidden="true"></span>
+        <div class="account-text">
+          <strong id="accountNick"></strong>
+          <span class="account-email" id="accountEmail"></span>
+          <span class="account-provider" id="accountProvider"></span>
+        </div>
+      </div>
+      <p class="account-sync" id="accountSync"></p>
+      <div class="account-section">
+        <h3 data-i18n="auth_best_title">내 최고 기록</h3>
+        <div id="profileBest" class="profile-best"></div>
+      </div>
+      <div class="account-section">
+        <h3 data-i18n="auth_record_title">친구 도전 전적</h3>
+        <div id="profileRecord" class="profile-record"></div>
+      </div>
+      <form id="nickForm" class="nick-form" novalidate>
+        <label class="auth-field">
+          <span data-i18n="auth_nick_label">닉네임 (랭킹·도전장에 자동 사용)</span>
+          <input id="profileNick" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="res_nick_ph" placeholder="예: 번개손">
+        </label>
+        <button type="submit" class="btn btn-secondary btn-sm" id="nickSave" data-i18n="auth_nick_save">닉네임 저장</button>
+      </form>
+      <p id="profileMsg" class="form-msg" role="status"></p>
+      <button type="button" class="btn btn-ghost auth-logout" id="authLogoutBtn" data-i18n="auth_logout">로그아웃</button>
+    </div>
   </div>
 </div>
 
