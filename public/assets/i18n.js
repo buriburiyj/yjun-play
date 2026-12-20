@@ -178,6 +178,7 @@
     pwa_close: ["닫기", "Close", "閉じる"],
     foot_note: ["Yjun Play · Yjun Lab 쇼츠 속 미니게임 허브", "Yjun Play · Mini-game hub of Yjun Lab Shorts", "Yjun Play · Yjun Lab ショートのミニゲームハブ"],
     foot_made: ["만든 사람: 최예준 · 문의 yjunclaude@gmail.com", "Made by Yejun Choi · contact yjunclaude@gmail.com", "制作：チェ・イェジュン · お問い合わせ yjunclaude@gmail.com"],
+    cross_more: ["Yjun Lab의 다른 서비스", "More from Yjun Lab", "Yjun Lab の他のサービス"],
 
     /* ---------- auth / account ---------- */
     auth_login: ["로그인", "Sign in", "ログイン"],
