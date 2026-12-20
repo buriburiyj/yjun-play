@@ -1,0 +1,67 @@
+{
+  "base": "https://yjun-play.pages.dev/",
+  "time": "2026-12-20 20:53:30",
+  "games": {
+    "button": {
+      "score_text": "1,036",
+      "title": "10단계 완전 정복!",
+      "details": "통과한 단계: 10/10\n기록 시간: 8.6초",
+      "challenge_url": "https://yjun-play.pages.dev/?game=button&challenger=%ED%85%8C%EC%8A%A4%ED%84%B0%EB%B2%84%ED%8A%BC&score=1036"
+    },
+    "reflex": {
+      "score_text": "1,613",
+      "title": "반응속도 & 타이머 테스트 완료",
+      "details": "반응속도 평균: 332ms (668점)\n5.00초 멈추기: 5.044초 · 오차 +44ms (945점)"
+    },
+    "memory": {
+      "score_text": "340",
+      "title": "틀린 숫자! 💥",
+      "details": "클리어한 라운드: 1\n외운 최대 숫자: 5개\n남은 시간: 24.7초"
+    },
+    "challenge_win": {
+      "score_text": "1,036",
+      "title": "10단계 완전 정복!",
+      "details": "통과한 단계: 10/10\n기록 시간: 8.6초"
+    },
+    "challenge_lose": {
+      "score_text": "1,036",
+      "title": "10단계 완전 정복!",
+      "details": "통과한 단계: 10/10\n기록 시간: 8.6초"
+    }
+  },
+  "api": {
+    "sponsor_id": "sp_mxvsgl70_8949fbb274",
+    "passed": true
+  },
+  "cleanup": {
+    "removed_keys": [
+      "lb:button",
+      "lb:memory",
+      "lb:reflex",
+      "sub:test-play@example.com",
+      "sub:test-sub@example.com",
+      "sponsor:sp_mxvsfw0t_47d6d64cb2",
+      "sponsor:sp_mxvsgl70_8949fbb274",
+      "sponsor:sp_mxvsglh9_9a3680c10a"
+    ],
+    "leftover": 0
+  },
+  "manifest": {
+    "name": "Yjun Play — 친구와 바로 대결하는 미니게임",
+    "start_url": "/",
+    "display": "standalone",
+    "icons": [
+      "192x192",
+      "512x512",
+      "512x512"
+    ]
+  },
+  "shots": [
+    "desktop-hub-1280x900.png",
+    "mobile-game-button-390x844.png",
+    "mobile-hub-390x844.png"
+  ],
+  "passed": 118,
+  "total": 118,
+  "failed": []
+}

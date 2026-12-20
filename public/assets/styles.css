@@ -295,7 +295,7 @@ img { max-width: 100%; }
 }
 .panel h2 { margin: 0; font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.lb-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-2); max-width: 100%; overflow-x: auto; }
+.lb-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-2); max-width: 100%; flex-wrap: wrap; }
 .lb-tabs button {
   border: 0;
   background: transparent;
@@ -695,6 +695,7 @@ img { max-width: 100%; }
   .yt-chip { display: inline-flex; }
   .hero { padding-top: 26px; }
   .games-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+  .lb-tabs { flex-wrap: nowrap; border-radius: 999px; }
   .game-card { padding: 20px 18px 18px; }
   .panel { padding: 22px 22px; }
   .sub-panel { flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }

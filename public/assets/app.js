@@ -22,6 +22,7 @@
     lbTab: "button",
     highlight: null,
     lastResult: null,
+    pwaMode: null,
     active: null
   };
 
@@ -74,6 +75,9 @@
     });
     if (state.lastResult && !$("resultOverlay").hidden) renderResult();
     if (state.view === "game" && state.currentGame) paintGameBar();
+    if (state.pwaMode && $("pwaBanner") && !$("pwaBanner").hidden) {
+      $("pwaAction").textContent = t(state.pwaMode === "ios" ? "pwa_ios" : "pwa_install");
+    }
     updateChallengeBanners();
   }
 
@@ -1304,6 +1308,7 @@
     }
     function showBanner(mode) {
       if (dismissed() || standalone) return;
+      state.pwaMode = mode;
       if (mode === "ios") {
         action.textContent = t("pwa_ios");
         action.onclick = function () { banner.hidden = true; };
@@ -1323,6 +1328,7 @@
     });
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
+      if (isIos) return; // real iOS Safari never fires this; keep the share-sheet hint
       deferredPrompt = e;
       setTimeout(function () { showBanner("prompt"); }, 1500);
     });
