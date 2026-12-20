@@ -136,6 +136,19 @@
     res_registered: ["등록됨 ✓", "Submitted ✓", "登録済み ✓"],
     res_wait_nick: ["닉네임을 먼저 입력해 주세요.", "Enter a nickname first.", "先にニックネームを入力してください。"],
     res_copied_link: ["복사된 링크", "Copied link", "コピーしたリンク"],
+    res_share_title: ["⚔️ 친구에게 도전장 보내기", "⚔️ Challenge a friend", "⚔️ 友達に挑戦状を送る"],
+    res_share_summary: [
+      "내 기록 {score}점 — 링크를 받은 친구가 바로 도전해요!",
+      "My score: {score} — anyone with this link can jump straight in!",
+      "自分の記録 {score}点 — リンクを受け取った友達がすぐ挑戦できる！"
+    ],
+    res_share_btn: ["📤 카톡·SNS로 보내기", "📤 Share via Kakao/SNS", "📤 Kakao・SNSで送る"],
+    res_share_text: [
+      "⚡ {game}에서 {score}점! 내 기록 깰 수 있어? 바로 도전 👉",
+      "⚡ I scored {score} in {game}! Can you beat my record? 👉",
+      "⚡ {game}で{score}点！記録を抜ける？今すぐ挑戦 👉"
+    ],
+    res_share_done: ["공유 창을 열었어요!", "Share sheet opened!", "共有シートを開きました！"],
 
     /* ---------- leaderboard ---------- */
     lb_title: ["실시간 랭킹 TOP 10", "Live leaderboard TOP 10", "リアルタイムランキング TOP 10"],

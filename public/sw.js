@@ -1,5 +1,5 @@
 /* Yjun Play service worker — app-shell offline cache */
-const CACHE = "yjun-play-v8";
+const CACHE = "yjun-play-v9";
 const SHELL = [
   "/",
   "/index.html",

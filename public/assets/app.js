@@ -339,6 +339,10 @@
     $("resCopyMsg").textContent = t("res_copy_before");
     $("resCopyMsg").className = "form-msg copy-msg";
     $("resCopy").disabled = false;
+    var sumEl = $("resShareSummary");
+    if (sumEl) sumEl.textContent = t("res_share_summary", { score: fmt(r.score) });
+    var shareEl = $("resShare");
+    if (shareEl) shareEl.disabled = false;
     var sub = $("resSubmit");
     if (!state.lastEntry) {
       sub.disabled = false;
@@ -447,9 +451,9 @@
     } catch (_) { return false; }
   }
 
-  function copyChallenge() {
+  function prepareChallengeNick() {
     var r = state.lastResult;
-    if (!r) return;
+    if (!r) return null;
     var nickInput = $("resNick");
     var copyMsg = $("resCopyMsg");
     var v = validateNick(nickInput.value);
@@ -457,22 +461,60 @@
       copyMsg.textContent = t("res_wait_nick");
       copyMsg.className = "form-msg copy-msg err";
       nickInput.focus();
-      return;
+      return null;
     }
     state.nick = v.name;
     try { localStorage.setItem("yp_nick", v.name); } catch (_) {}
-    var url = challengeUrl(r.game, v.name, r.score);
+    return v.name;
+  }
+  function showCopiedLink(copyMsg, ok, url) {
+    copyMsg.textContent = "";
+    copyMsg.className = "form-msg copy-msg";
+    var a = el("a", "", url);
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener";
+    copyMsg.appendChild(el("span", "", ok ? t("res_copied_link") + ": " : t("toast_copy_fail") + " "));
+    copyMsg.appendChild(a);
+  }
+  function copyChallenge() {
+    var r = state.lastResult;
+    if (!r) return;
+    var copyMsg = $("resCopyMsg");
+    var name = prepareChallengeNick();
+    if (!name) return;
+    var url = challengeUrl(r.game, name, r.score);
     copyText(url).then(function (ok) {
       if (ok) showToast(t("toast_copied"));
-      copyMsg.textContent = t("res_copy_before") + " ";
-      copyMsg.className = "form-msg copy-msg";
-      var a = el("a", "", url);
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener";
-      copyMsg.textContent = "";
-      copyMsg.appendChild(el("span", "", ok ? t("res_copied_link") + ": " : t("toast_copy_fail") + " "));
-      copyMsg.appendChild(a);
+      showCopiedLink(copyMsg, ok, url);
+    });
+  }
+  function shareChallenge() {
+    var r = state.lastResult;
+    if (!r) return;
+    var copyMsg = $("resCopyMsg");
+    var name = prepareChallengeNick();
+    if (!name) return;
+    var url = challengeUrl(r.game, name, r.score);
+    var meta = GAME_META[r.game];
+    var gameTitle = meta && meta.titleKey ? t(meta.titleKey) : "";
+    var msg = t("res_share_text", { game: gameTitle, score: fmt(r.score) }) + " " + url;
+    if (navigator.share) {
+      navigator.share({ title: t("res_share_title"), text: msg, url: url }).then(function () {
+        showToast(t("res_share_done"));
+        showCopiedLink(copyMsg, true, url);
+      }).catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        copyText(msg).then(function (ok) {
+          if (ok) showToast(t("toast_copied"));
+          showCopiedLink(copyMsg, ok, url);
+        });
+      });
+      return;
+    }
+    copyText(msg).then(function (ok) {
+      if (ok) showToast(t("toast_copied"));
+      showCopiedLink(copyMsg, ok, url);
     });
   }
 
@@ -1809,6 +1851,7 @@
     });
     $("resSubmit").addEventListener("click", submitRank);
     $("resCopy").addEventListener("click", copyChallenge);
+    $("resShare").addEventListener("click", shareChallenge);
     $("resNick").addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); submitRank(); }
     });

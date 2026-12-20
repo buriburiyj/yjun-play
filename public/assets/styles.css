@@ -616,9 +616,13 @@ img { max-width: 100%; }
   outline: none;
 }
 .res-nick-line input:focus { border-color: var(--cyan); }
-.res-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
-.res-actions #resCopy { flex: 1 1 100%; }
-.copy-msg { text-align: center; }
+.res-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.res-share-card { margin-top: 14px; padding: 12px; border-radius: 16px; border: 1px solid rgba(255, 92, 200, 0.35); background: linear-gradient(135deg, rgba(255, 92, 200, 0.12), rgba(56, 225, 255, 0.08)); }
+.res-share-title { margin: 0; font-size: 14px; font-weight: 800; color: var(--text); }
+.res-share-summary { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.res-share-btns { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.res-share-btns #resCopy, .res-share-btns #resShare { width: 100%; }
+.copy-msg { text-align: center; margin: 8px 0 0; }
 .copy-msg a { word-break: break-all; font-size: 12px; }
 
 .modal-desc { margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
