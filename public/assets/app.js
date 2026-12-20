@@ -500,7 +500,8 @@
     var gameTitle = meta && meta.titleKey ? t(meta.titleKey) : "";
     var msg = t("res_share_text", { game: gameTitle, score: fmt(r.score) }) + " " + url;
     if (navigator.share) {
-      navigator.share({ title: t("res_share_title"), text: msg, url: url }).then(function () {
+      // URL은 text 끝에 이미 들어 있으므로 url을 따로 넘기지 않는다(iOS 공유 시트에서 링크가 두 번 붙는 것 방지)
+      navigator.share({ title: t("res_share_title"), text: msg }).then(function () {
         showToast(t("res_share_done"));
         showCopiedLink(copyMsg, true, url);
       }).catch(function (err) {

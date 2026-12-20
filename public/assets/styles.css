@@ -649,7 +649,7 @@ img { max-width: 100%; }
   left: 12px;
   right: 12px;
   bottom: calc(12px + var(--safe-b));
-  z-index: 80;
+  z-index: 60; /* 결과·스폰서·로그인 오버레이(z-index 70)보다 아래 — 결과 카드 버튼을 가리지 않게 */
   max-width: 480px;
   margin: 0 auto;
   display: flex;
