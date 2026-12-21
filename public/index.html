@@ -91,6 +91,7 @@
       <span class="hero-badge" data-i18n="hero_badge">🎮 무료 웹 미니게임 허브</span>
       <h1 id="heroTitle" data-i18n="hero_title">친구한테 링크 보내고, 바로 대결하자</h1>
       <p id="heroSub" data-i18n="hero_sub">설치 없이 3종 미니게임에서 점수를 뽑고, 도전장 링크로 친구 기록을 깨세요. 기록은 실시간 랭킹에 쌓입니다.</p>
+      <button type="button" class="guest-badge" id="guestBadge" hidden></button>
     </section>
 
     <section id="gamesGrid" class="games-grid" aria-live="polite"></section>
@@ -153,6 +154,7 @@
     <div id="resVerdict" class="res-verdict" hidden></div>
     <div class="res-score"><span id="resScore">0</span><small data-i18n="score_unit">점</small></div>
     <div id="resDetails" class="res-details"></div>
+    <p id="resGuestNote" class="res-guest-note" hidden></p>
     <div class="res-nick-row">
       <label for="resNick" data-i18n="res_nick_label">닉네임 (랭킹 등록용)</label>
       <div class="res-nick-line">
@@ -207,6 +209,7 @@
     <button id="authClose" class="icon-btn modal-close" type="button" aria-label="close">✕</button>
     <h2 id="authTitle" data-i18n="auth_title">Yjun Play 로그인</h2>
     <p id="authSub" class="modal-desc" data-i18n="auth_sub">닉네임·최고 기록·도전 전적을 기기 간에 동기화해요.</p>
+    <p id="authGateMsg" class="auth-gate-msg" hidden></p>
 
     <div id="authSignedOut">
       <div class="auth-tabs" role="tablist">

@@ -60,6 +60,32 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
   }
 
+  /* ================================================================ guest trial gate (첫 1판 무료 → 로그인) */
+  var GUEST_KEY = "yp_guest_v1";
+  var GUEST_MAX = 1;
+  function isAuthed() { return !!(state.auth && (state.auth.user || state.auth.token)); }
+  function guestUsed() {
+    var n = 0;
+    try { n = parseInt(localStorage.getItem(GUEST_KEY) || "0", 10); } catch (_) {}
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  function guestLeft() { return Math.max(0, GUEST_MAX - guestUsed()); }
+  function bumpGuest() { var n = guestUsed() + 1; try { localStorage.setItem(GUEST_KEY, String(n)); } catch (_) {} return n; }
+  function updateGateUI() {
+    var el = $("guestBadge");
+    if (!el) return;
+    if (isAuthed()) { el.hidden = true; return; }
+    var left = guestLeft();
+    el.hidden = false;
+    el.classList.toggle("is-done", left <= 0);
+    el.textContent = left > 0 ? t("gate_left") : t("gate_done");
+  }
+  function openAuthGate() {
+    openAuthDialog("signup");
+    var msg = $("authGateMsg");
+    if (msg) { msg.textContent = t("gate_login_msg"); msg.hidden = false; }
+  }
+
   /* ================================================================ i18n paint */
   function applyI18n() {
     document.documentElement.lang = state.lang;
@@ -83,6 +109,7 @@
     updateChallengeBanners();
     renderAuthHeader();
     updateAuthDialogView();
+    updateGateUI();
   }
 
   function setLang(lang) {
@@ -234,6 +261,7 @@
 
   function startGame(g) {
     if (!GAME_META[g]) return;
+    if (!isAuthed() && guestLeft() <= 0) { openAuthGate(); return; }
     if (state.active && typeof state.active.destroy === "function") {
       try { state.active.destroy(); } catch (_) {}
     }
@@ -276,21 +304,26 @@
     var g = result.game;
     if (typeof result.score !== "number" || !isFinite(result.score)) result.score = 0;
     result.score = Math.max(0, Math.round(result.score));
-    var cur = state.best[g];
-    if (cur == null || result.score > cur) {
-      state.best[g] = result.score;
-      saveJSON("yp_best", state.best);
+    if (isAuthed()) {
+      var cur = state.best[g];
+      if (cur == null || result.score > cur) {
+        state.best[g] = result.score;
+        saveJSON("yp_best", state.best);
+      }
+      var c = state.challenge;
+      if (c && c.game === g) {
+        var outcome = result.score > c.score ? "win" : (result.score === c.score ? "tie" : "lose");
+        state.record[outcome] = (state.record[outcome] || 0) + 1;
+        if (!state.record.byGame) state.record.byGame = {};
+        if (!state.record.byGame[g]) state.record.byGame[g] = { win: 0, lose: 0, tie: 0 };
+        state.record.byGame[g][outcome] = (state.record.byGame[g][outcome] || 0) + 1;
+        saveRecord();
+      }
+      if (state.auth.token && state.auth.user) scheduleSync();
+    } else {
+      if (guestUsed() < GUEST_MAX) bumpGuest();
+      updateGateUI();
     }
-    var c = state.challenge;
-    if (c && c.game === g) {
-      var outcome = result.score > c.score ? "win" : (result.score === c.score ? "tie" : "lose");
-      state.record[outcome] = (state.record[outcome] || 0) + 1;
-      if (!state.record.byGame) state.record.byGame = {};
-      if (!state.record.byGame[g]) state.record.byGame[g] = { win: 0, lose: 0, tie: 0 };
-      state.record.byGame[g][outcome] = (state.record.byGame[g][outcome] || 0) + 1;
-      saveRecord();
-    }
-    if (state.auth.token && state.auth.user) scheduleSync();
     paintGameBar();
     state.lastResult = result;
     state.lastEntry = null;
@@ -332,6 +365,11 @@
       box.appendChild(el("div", "", t(d.key, d.params || {})));
     });
 
+    var guestNote = $("resGuestNote");
+    if (guestNote) {
+      guestNote.hidden = isAuthed();
+      guestNote.textContent = isAuthed() ? "" : t("guest_result_note");
+    }
     var nickInput = $("resNick");
     if (!nickInput.value) nickInput.value = state.nick || "";
     $("resRankMsg").textContent = "";
@@ -362,6 +400,7 @@
   function submitRank() {
     var r = state.lastResult;
     if (!r) return;
+    if (!isAuthed()) { openAuthGate(); return; }
     var nickInput = $("resNick");
     var msg = $("resRankMsg");
     var v = validateNick(nickInput.value);
@@ -480,6 +519,7 @@
   function copyChallenge() {
     var r = state.lastResult;
     if (!r) return;
+    if (!isAuthed()) { openAuthGate(); return; }
     var copyMsg = $("resCopyMsg");
     var name = prepareChallengeNick();
     if (!name) return;
@@ -492,6 +532,7 @@
   function shareChallenge() {
     var r = state.lastResult;
     if (!r) return;
+    if (!isAuthed()) { openAuthGate(); return; }
     var copyMsg = $("resCopyMsg");
     var name = prepareChallengeNick();
     if (!name) return;
@@ -1458,6 +1499,8 @@
     if (state.view === "game") paintGameBar();
     renderAuthHeader();
     updateAuthDialogView();
+    updateGateUI();
+    if (state.lastResult && !$("resultOverlay").hidden) renderResult();
     scheduleSync();
   }
   function clearAuthLocal() {
@@ -1488,6 +1531,7 @@
   function renderAuthHeader() {
     var area = $("authArea");
     if (!area) return;
+    updateGateUI();
     var u = state.auth.user;
     if (!u) {
       area.innerHTML = '<button type="button" class="auth-pill" id="authBtn">' + escHtml(t("auth_login")) + "</button>";
@@ -1535,6 +1579,7 @@
   }
   function updateAuthDialogView() {
     var signedIn = !!state.auth.user;
+    if (signedIn) { var gm = $("authGateMsg"); if (gm) gm.hidden = true; }
     var so = $("authSignedOut"), si = $("authSignedIn");
     if (so) so.hidden = signedIn;
     if (si) si.hidden = !signedIn;
@@ -1564,6 +1609,7 @@
   }
   function openAuthDialog(tab) {
     if (tab && (tab === "login" || tab === "signup")) state.auth.tab = tab;
+    var gm = $("authGateMsg"); if (gm) gm.hidden = true;
     var err = $("authError"); if (err) { err.hidden = true; err.textContent = ""; }
     var pmsg = $("profileMsg"); if (pmsg) { pmsg.textContent = ""; pmsg.className = "form-msg"; }
     updateAuthDialogView();
@@ -1857,6 +1903,7 @@
       if (ev.key === "Enter") { ev.preventDefault(); submitRank(); }
     });
     $("resRetry").addEventListener("click", function () {
+      if (!isAuthed() && guestLeft() <= 0) { openAuthGate(); return; }
       $("resultOverlay").hidden = true;
       if (state.currentGame) startGame(state.currentGame);
     });

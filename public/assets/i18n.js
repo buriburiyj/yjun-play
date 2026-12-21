@@ -195,6 +195,10 @@
 
     /* ---------- auth / account ---------- */
     auth_login: ["로그인", "Sign in", "ログイン"],
+    gate_left: ["🎁 무료 체험 1판 남음", "🎁 Free trial: 1 play left", "🎁 無料体験 残り1プレイ"],
+    gate_done: ["체험 1판 완료 · 로그인하고 계속하기 →", "1 free play used · Log in to continue →", "体験1プレイ完了 · ログインして続ける →"],
+    gate_login_msg: ["1초 무료 가입으로 무제한 이용 & 내 기록 저장", "Free sign-up in 1 second — unlimited plays & saved records", "1秒で無料登録 — 無制限プレイ＆記録保存"],
+    guest_result_note: ["로그인하면 최고 기록 저장 · 랭킹 등록 · 친구 도전장 공유가 열려요.", "Log in to save your best score, join the ranking and share a challenge link.", "ログインすると自己ベスト保存・ランキング登録・挑戦リンク共有が使えます。"],
     auth_title: ["Yjun Play 로그인", "Sign in to Yjun Play", "Yjun Play ログイン"],
     auth_sub: ["닉네임·최고 기록·도전 전적을 기기 간에 동기화해요.", "Sync your nickname, best scores and challenge record across devices.", "ニックネーム・自己ベスト・挑戦戦績を端末間で同期します。"],
     auth_tab_login: ["로그인", "Log in", "ログイン"],
