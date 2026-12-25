@@ -59,6 +59,7 @@
 </head>
 <body>
 <div id="app">
+  <div id="vipNotice" class="vip-notice" role="status" hidden></div>
   <div id="challengeBanner" class="challenge-banner" hidden>
     <div class="cb-text">
       <strong id="challengeText"></strong>
@@ -76,7 +77,8 @@
       <span class="brand-name">Yjun <b>Play</b></span>
     </button>
     <div class="top-actions">
-      <a class="yt-chip" href="https://www.youtube.com/@yjunlab_official" target="_blank" rel="noopener" data-i18n="yt_cta">▶ Yjun Lab 쇼츠 보기</a>
+      <span id="vipChip" class="vip-chip" hidden title="VIP">VIP</span>
+      <!--vip:promo--><a class="yt-chip" data-promo href="https://www.youtube.com/@yjunlab_official" target="_blank" rel="noopener" data-i18n="yt_cta">▶ Yjun Lab 쇼츠 보기</a><!--/vip:promo-->
       <div class="auth-area" id="authArea"></div>
       <div class="lang-switch" role="group" aria-label="language" data-i18n-aria="lang_label">
         <button type="button" data-lang="ko">KO</button>
@@ -138,7 +140,8 @@
     <div id="gameStage" class="game-stage"></div>
   </main>
 
-  <footer class="footer">
+  <!--vip:promo-->
+  <footer class="footer" data-promo>
     <nav class="cross-promo" aria-label="Yjun Lab의 다른 서비스" data-i18n-aria="cross_more">
       <span class="cross-promo-label" data-i18n="cross_more">Yjun Lab의 다른 서비스</span>
       <div class="cross-promo-chips">
@@ -156,6 +159,7 @@
     </div>
     <p class="foot-note"><span data-i18n="foot_note">Yjun Play · Yjun Lab 쇼츠 속 미니게임 허브</span> · <span data-i18n="foot_made">만든 사람: 최예준 · 문의 yjunclaude@gmail.com</span></p>
   </footer>
+  <!--/vip:promo-->
 </div>
 
 <!-- result overlay -->
@@ -192,7 +196,8 @@
 </div>
 
 <!-- sponsor modal -->
-<div id="sponsorOverlay" class="overlay" hidden>
+<!--vip:promo-->
+<div id="sponsorOverlay" class="overlay" data-promo hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="spTitle">
     <button id="sponsorClose" class="icon-btn modal-close" type="button" aria-label="close">✕</button>
     <h2 id="spTitle" data-i18n="sp_title">스폰서·광고 문의</h2>
@@ -214,6 +219,7 @@
     <a id="spMailto" class="mailto-link" href="mailto:yjunclaude@gmail.com" data-i18n="sp_mailto">또는 yjunclaude@gmail.com으로 메일 보내기</a>
   </div>
 </div>
+<!--/vip:promo-->
 
 <!-- auth / account modal -->
 <div id="authOverlay" class="overlay" hidden>

@@ -13,8 +13,23 @@
  *   GET/PUT /api/profile                            → nickname, best scores, challenge W/L/T in user:<email>
  *   GET  /api/auth/google/start · /api/auth/google/callback (env GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)
  *   GET  /api/health
+ * Passkey admin + VIP invite links (/_lib/passkey-admin.js):
+ *   /api/admin/* · /api/vip/status · /?vip=<token> · /split/?vip=<token>
  * Everything else falls through to static assets (env.ASSETS).
  */
+import { createAdminSuite } from "./_lib/passkey-admin.js";
+
+const adminSuite = createAdminSuite({
+  siteName: "Yjun Play",
+  rpId: "yjun-play.pages.dev",
+  origin: "https://yjun-play.pages.dev",
+  kvBinding: "PLAY_KV",
+  cookiePrefix: "yp",
+  setupTokenEnv: "ADMIN_SETUP_TOKEN",
+  secretEnvs: ["ADMIN_SESSION_SECRET", "AUTH_SECRET"],
+  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html"]
+});
+
 const JSON_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
@@ -788,6 +803,12 @@ export default {
     const url = new URL(request.url);
     const origin = corsOrigin(request);
 
+    /* passkey admin + VIP invite links (reusable module public/_lib/passkey-admin.js) */
+    const adminApiRes = await adminSuite.handleApi(request, env, url);
+    if (adminApiRes) return adminApiRes;
+    const adminDocRes = await adminSuite.handleDocument(request, env, url);
+    if (adminDocRes) return adminDocRes;
+
     if (url.pathname.indexOf("/api/") === 0) {
       if (request.method === "OPTIONS") return preflight(origin);
 
@@ -800,7 +821,9 @@ export default {
           subscribe_configured: !!(env && env.PLAY_KV),
           sponsor_configured: !!(env && env.PLAY_KV),
           auth_configured: !!(env && env.PLAY_KV && env.AUTH_SECRET),
-          google_configured: !!(env && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.AUTH_SECRET && env.PLAY_KV)
+          google_configured: !!(env && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.AUTH_SECRET && env.PLAY_KV),
+          admin_configured: !!(env && env.PLAY_KV && env.ADMIN_SETUP_TOKEN && (env.AUTH_SECRET || env.ADMIN_SESSION_SECRET)),
+          vip_configured: !!(env && env.PLAY_KV && (env.AUTH_SECRET || env.ADMIN_SESSION_SECRET))
         }, 200, origin);
       }
 

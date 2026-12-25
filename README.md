@@ -16,6 +16,18 @@
 - **🔐 이메일·Google 로그인 + 기록 동기화(선택)**: 헤더 `로그인` → 이메일+비밀번호(PBKDF2-SHA256 10만 회) 회원가입/로그인 또는 **Google로 계속하기**(OAuth 2.0). 로그인하면 헤더에 아바타·닉네임 배지(데스크톱은 최고 합계 `🏆`)가 뜨고, 계정 모달에서 **닉네임·게임별 최고 기록·친구 도전 승/무/패 전적**을 `PLAY_KV` `user:<email>`에 동기화·복원합니다. 로그인 상태면 랭킹 등록 시 닉네임이 자동으로 채워지고, 랭킹 등록·게임 종료 시 최고 기록이 서버에서 `Math.max` 병합됩니다. 로그아웃해도 로컬 기록은 유지, 로그아웃 시 `pv` 증가로 기존 토큰 무효화.
 - **다국어 KO/EN/JA** (`assets/i18n.js` 단일 테이블 → 세 언어 키 수 항상 동일, 181키), **PWA** (`manifest.webmanifest`, `sw.js` 캐시 v7, 설치 배너), **SEO** (title/description/canonical/OG/Twitter/JSON-LD/robots/sitemap).
 - 다크 네온 아케이드 톤, 모바일(390×844)·데스크톱(1280×900) 가로 오버플로 0·콘솔 에러 0.
+- **🔐 패스키 어드민 + VIP 초대 링크** (`/admin/`, `public/_lib/passkey-admin.js` 재사용 모듈): 아래 참고.
+
+## 패스키 어드민 · VIP 초대 링크 (재사용 모듈 `public/_lib/passkey-admin.js`)
+
+- **`/admin/` 관리자 콘솔**: Face ID / Touch ID(WebAuthn ES256) 패스키 로그인, 최초 1회만 `ADMIN_SETUP_TOKEN`으로 첫 기기 등록(등록 후 토큰 영구 폐쇄, 추가 기기는 로그인 세션 필요), VIP 초대 링크 생성(라벨·7일/30일/무제한·기기 수 1~5대)·목록·원탭 회수, 패스키 기기 추가/삭제(마지막 1개는 삭제 불가), 간단 현황.
+- **VIP 초대 링크**: `https://yjun-play.pages.dev/?vip=<token>` 또는 `/split/?vip=<token>`. 토큰 검증 → 기기 쿠키(`HttpOnly; Secure; SameSite=Lax`, 만료일까지) 바인딩 → **302로 `?vip=` 제거한 주소**로 이동. 다른 기기·만료·회수·없는 토큰이면 `?vip_msg=used|expired|revoked|invalid`로 안내 배너만 띄우고 일반 게스트 모드로 계속 이용.
+- **VIP 광고·홍보 100% 제거**: Worker가 VIP 문서 응답에서 `<!--vip:promo-->…<!--/vip:promo-->` 블록(상단 `▶ Yjun Lab` 칩, 푸터 전체·스폰서 문의 버튼·모달)을 **서버에서 삭제**하고 `<head>` 직후에 `html.vip-clean` 스크립트를 주입 → 로드 중 깜빡임 없음. 남은 요소는 `data-promo` + CSS `.vip-clean [data-promo]{display:none!important}`로 숨김. VIP는 부분 로그인 게이트도 통과(`/api/vip/status` → `{vip:true,label}`), 헤더에 작은 `VIP` 칩만 표시.
+- **API**: `/api/admin/setup/status`, `register/options|verify`, `login/options|verify`, `logout`, `me`, `overview`, `passkeys`, `passkeys/delete`, `invites`, `invites/revoke`, `/api/vip/status` (관리 엔드포인트는 미인증 401, 챌린지 1회용 TTL 300s, RP ID `yjun-play.pages.dev`·origin 정확 검증, signCount 검사).
+- **KV**: `adm:cred:<id>`, `adm:chal:<chal>`, `adm:sess:<sid>`, `adm:cfg`, `vip:inv:<token>` (기기 id·시각만 저장, IP/UA 기록 없음, lastUsedAt는 24시간에 1회만 갱신해 KV 쓰기 절약).
+- **시크릿**: `ADMIN_SETUP_TOKEN`(일회용, vault `YJUN_PLAY_ADMIN_SETUP_TOKEN`), `AUTH_SECRET`(세션·기기 쿠키 HMAC).
+- 다른 5개 사이트 이식 방법: [`public/_lib/README.md`](public/_lib/README.md).
+- 테스트: `node scripts/test_admin.mjs` (오프라인 84 checks), `python3 scripts/verify_admin_e2e.py --base http://localhost:8788 --token <dev token>` (Chromium 가상 인증기로 실제 등록·로그인·VIP·광고 제거 35 checks).
 
 ## 로그인 API · 바인딩
 
@@ -31,7 +43,7 @@
 | GET | `/api/health` | `auth_configured`, `google_configured` 포함 |
 
 - KV 바인딩 `PLAY_KV` (`wrangler.toml`, id `487b9c1a8d4c4c308dd294e3973f1de4`)
-- Pages 시크릿: `AUTH_SECRET`(세션 HMAC, 필수), `GOOGLE_CLIENT_SECRET`(vault `GOOGLE_CLIENT_SECRET` — `free-ai auth` 웹 클라이언트 공용)
+- Pages 시크릿: `AUTH_SECRET`(세션 HMAC, 필수), `GOOGLE_CLIENT_SECRET`(vault `GOOGLE_CLIENT_SECRET` — `free-ai auth` 웹 클라이언트 공용), `ADMIN_SETUP_TOKEN`(패스키 최초 등록용 일회용 토큰, vault `YJUN_PLAY_ADMIN_SETUP_TOKEN`)
 - 변수: `GOOGLE_CLIENT_ID` = `1078489061668-aibi937hhordii6jb5ph1dgb9i00nk4o.apps.googleusercontent.com` (Google Cloud `orbital-ego-517909-f6`의 `free-ai auth` 웹 클라이언트, 승인된 리디렉션 URI에 `https://yjun-play.pages.dev/api/auth/google/callback`·JS 원본에 `https://yjun-play.pages.dev` 추가 완료 2026-12-20)
 - 로그인은 선택이며, 로그인 시에만 이메일·PBKDF2 해시·동기화 프로필(닉네임·최고 점수·전적)이 KV에 저장됩니다. OAuth 앱은 free-ai와 같이 테스트 모드(등록된 3개 이메일만 허용)입니다.
 
@@ -42,16 +54,20 @@ work/yjun-play/
 ├─ public/
 │  ├─ index.html            # 허브·게임 뷰·결과·스폰서 모달·PWA 배너 + SEO 메타
 │  ├─ assets/styles.css     # 다크 네온 아케이드 스타일
-│  ├─ assets/i18n.js        # KO/EN/JA 단일 테이블 (181키)
-│  ├─ assets/app.js         # 허브·게임 3종·도전장·랭킹·구독·스폰서·PWA·로그인/프로필 동기화
-│  ├─ _worker.js            # /api/auth/*·/api/profile·/api/leaderboard·/api/subscribe·/api/sponsor-inquiry·/api/health
-│  ├─ _routes.json          # /api/* 만 Worker 라우팅
+│  ├─ assets/i18n.js        # KO/EN/JA 단일 테이블 (186키)
+│  ├─ assets/app.js         # 허브·게임 3종·도전장·랭킹·구독·스폰서·PWA·로그인/프로필 동기화 + VIP 모드
+│  ├─ _worker.js            # /api/auth/*·/api/profile·/api/leaderboard·/api/subscribe·/api/sponsor-inquiry·/api/health + 패스키 어드민·VIP 훅
+│  ├─ _lib/passkey-admin.js # 재사용 WebAuthn 패스키 어드민 + VIP 초대 모듈 (다른 5개 사이트 이식용, _lib/README.md)
+│  ├─ admin/                # /admin/ 관리자 콘솔 (index.html·admin.css·admin.js)
+│  ├─ _routes.json          # /api/* + VIP 문서 페이지(`/`, `/split/`)만 Worker 라우팅
 │  ├─ manifest.webmanifest, sw.js, _headers, robots.txt, sitemap.xml, og-image.png
 │  └─ icons/                # icon.svg·192·512·maskable·apple-touch
 └─ scripts/
    ├─ make_assets.py        # 아이콘·OG 이미지 생성
    ├─ smoke.py              # 로컬 스모크 (콘솔·오버플로·다국어)
-   └─ verify.py             # Playwright 라이브 검증 + API 실동작 + 스크린샷
+   ├─ verify.py             # Playwright 라이브 검증 + API 실동작 + 스크린샷
+   ├─ test_admin.mjs        # 패스키 어드민 + VIP 오프라인 통합 테스트 (84 checks)
+   └─ verify_admin_e2e.py   # 로컬 wrangler dev + 가상 인증기 E2E (35 checks)
 ```
 
 ## 배포

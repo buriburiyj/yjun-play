@@ -248,7 +248,14 @@
     auth_welcome: ["가입 완료! 기록이 이제 클라우드에 동기화돼요.", "Welcome! Your records now sync to the cloud.", "登録完了！記録がクラウドに同期されます。"],
     auth_welcome_back: ["다시 오신 걸 환영해요!", "Welcome back!", "おかえりなさい！"],
     auth_logged_out: ["로그아웃했어요. 기기에 있던 기록은 그대로예요.", "Logged out. Your local records are kept.", "ログアウトしました。端末の記録はそのままです。"],
-    auth_cloud_restored: ["☁️ 클라우드 기록을 불러왔어요.", "☁️ Cloud records loaded.", "☁️ クラウド記録を読み込みました。"]
+    auth_cloud_restored: ["☁️ 클라우드 기록을 불러왔어요.", "☁️ Cloud records loaded.", "☁️ クラウド記録を読み込みました。"],
+
+    /* ---------- VIP pass (no-login invite link · ad-free) ---------- */
+    vip_chip_title: ["VIP 모드 · 광고·홍보 숨김 ({label})", "VIP mode · ads & promos hidden ({label})", "VIPモード · 広告・宣伝非表示 ({label})"],
+    vip_notice_invalid: ["VIP 링크를 찾을 수 없어요. 일반 모드로 계속 이용할 수 있어요.", "We couldn't find that VIP link. You can keep using the site in normal mode.", "VIPリンクが見つかりません。通常モードでそのまま利用できます。"],
+    vip_notice_used: ["이 VIP 링크는 이미 다른 기기에서 사용됐어요. 일반 모드로 계속 이용할 수 있어요.", "This VIP link was already claimed on another device. You can keep using the site in normal mode.", "このVIPリンクはすでに別の端末で使われています。通常モードでそのまま利用できます。"],
+    vip_notice_expired: ["VIP 링크가 만료됐어요. 일반 모드로 계속 이용할 수 있어요.", "This VIP link has expired. You can keep using the site in normal mode.", "VIPリンクの期限が切れています。通常モードでそのまま利用できます。"],
+    vip_notice_revoked: ["이 VIP 링크는 회수됐어요. 일반 모드로 계속 이용할 수 있어요.", "This VIP link was revoked. You can keep using the site in normal mode.", "このVIPリンクは取り消されました。通常モードでそのまま利用できます。"]
   };
 
   window.I18N = { ko: {}, en: {}, ja: {} };

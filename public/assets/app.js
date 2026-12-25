@@ -25,7 +25,8 @@
     pwaMode: null,
     active: null,
     record: { win: 0, lose: 0, tie: 0, byGame: {} },
-    auth: { token: null, user: null, profile: null, tab: "login", syncState: "off", syncTimer: null, fromHash: false }
+    auth: { token: null, user: null, profile: null, tab: "login", syncState: "off", syncTimer: null, fromHash: false },
+    vip: { active: false, label: "" }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -64,6 +65,63 @@
   var GUEST_KEY = "yp_guest_v1";
   var GUEST_MAX = 1;
   function isAuthed() { return !!(state.auth && (state.auth.user || state.auth.token)); }
+  function isVipActive() { return !!(state.vip && state.vip.active); }
+  function vipMsgKey(code) {
+    return {
+      invalid: "vip_notice_invalid",
+      used: "vip_notice_used",
+      expired: "vip_notice_expired",
+      revoked: "vip_notice_revoked"
+    }[code] || "vip_notice_invalid";
+  }
+  var vipNoticeCode = "";
+  function applyVipUi() {
+    var serverOn = document.documentElement.classList.contains("vip-clean");
+    var on = isVipActive() || serverOn;
+    if (on) document.documentElement.classList.add("vip-clean");
+    var chip = $("vipChip");
+    if (chip) {
+      chip.hidden = !on;
+      if (on) chip.title = t("vip_chip_title", { label: state.vip.label || "VIP" });
+    }
+    var nb = $("vipNotice");
+    if (nb) {
+      if (vipNoticeCode) {
+        nb.textContent = t(vipMsgKey(vipNoticeCode));
+        nb.hidden = false;
+      } else if (!on) {
+        nb.hidden = true;
+      }
+    }
+    if (on) {
+      ["sponsorOverlay", "sponsorOpen"].forEach(function (id) {
+        var n = $(id);
+        if (n) n.hidden = true;
+      });
+    }
+    updateGateUI();
+  }
+  function initVip() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get("vip_msg");
+      if (code) {
+        vipNoticeCode = code;
+        params.delete("vip_msg");
+        var qs = params.toString();
+        window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+      }
+    } catch (_) {}
+    fetch("/api/vip/status", { cache: "no-store", credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.vip) state.vip = { active: true, label: d.label || "VIP" };
+        else if (document.documentElement.classList.contains("vip-clean")) state.vip = { active: true, label: "VIP" };
+        else state.vip = { active: false, label: "" };
+        applyVipUi();
+      })
+      .catch(function () { applyVipUi(); });
+  }
   function guestUsed() {
     var n = 0;
     try { n = parseInt(localStorage.getItem(GUEST_KEY) || "0", 10); } catch (_) {}
@@ -74,7 +132,7 @@
   function updateGateUI() {
     var el = $("guestBadge");
     if (!el) return;
-    if (isAuthed()) { el.hidden = true; return; }
+    if (isAuthed() || isVipActive()) { el.hidden = true; return; }
     var left = guestLeft();
     el.hidden = false;
     el.classList.toggle("is-done", left <= 0);
@@ -109,7 +167,7 @@
     updateChallengeBanners();
     renderAuthHeader();
     updateAuthDialogView();
-    updateGateUI();
+    applyVipUi();
   }
 
   function setLang(lang) {
@@ -261,7 +319,7 @@
 
   function startGame(g) {
     if (!GAME_META[g]) return;
-    if (!isAuthed() && guestLeft() <= 0) { openAuthGate(); return; }
+    if (!isAuthed() && !isVipActive() && guestLeft() <= 0) { openAuthGate(); return; }
     if (state.active && typeof state.active.destroy === "function") {
       try { state.active.destroy(); } catch (_) {}
     }
@@ -321,7 +379,7 @@
       }
       if (state.auth.token && state.auth.user) scheduleSync();
     } else {
-      if (guestUsed() < GUEST_MAX) bumpGuest();
+      if (!isVipActive() && guestUsed() < GUEST_MAX) bumpGuest();
       updateGateUI();
     }
     paintGameBar();
@@ -367,8 +425,8 @@
 
     var guestNote = $("resGuestNote");
     if (guestNote) {
-      guestNote.hidden = isAuthed();
-      guestNote.textContent = isAuthed() ? "" : t("guest_result_note");
+      guestNote.hidden = isAuthed() || isVipActive();
+      guestNote.textContent = (isAuthed() || isVipActive()) ? "" : t("guest_result_note");
     }
     var nickInput = $("resNick");
     if (!nickInput.value) nickInput.value = state.nick || "";
@@ -1315,6 +1373,8 @@
   /* ================================================================ sponsor modal */
   function initSponsor() {
     var overlay = $("sponsorOverlay");
+    var openBtn = $("sponsorOpen");
+    if (!overlay || !openBtn) return; /* VIP ad-free HTML strips sponsor nodes */
     function open() {
       overlay.hidden = false;
       $("spMsg").textContent = "";
@@ -1330,7 +1390,7 @@
       var body = "회사·브랜드: " + company + "\n회신 이메일: " + ($("spEmail").value || "") + "\n\n" + message;
       $("spMailto").href = "mailto:" + SPONSOR_EMAIL + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
     }
-    $("sponsorOpen").addEventListener("click", open);
+    openBtn.addEventListener("click", open);
     $("sponsorClose").addEventListener("click", close);
     overlay.addEventListener("click", function (ev) { if (ev.target === overlay) close(); });
     ["spCompany", "spEmail", "spMessage"].forEach(function (id) {
@@ -1903,7 +1963,7 @@
       if (ev.key === "Enter") { ev.preventDefault(); submitRank(); }
     });
     $("resRetry").addEventListener("click", function () {
-      if (!isAuthed() && guestLeft() <= 0) { openAuthGate(); return; }
+      if (!isAuthed() && !isVipActive() && guestLeft() <= 0) { openAuthGate(); return; }
       $("resultOverlay").hidden = true;
       if (state.currentGame) startGame(state.currentGame);
     });
@@ -1913,8 +1973,10 @@
     });
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
-        if (!$("sponsorOverlay").hidden) $("sponsorOverlay").hidden = true;
-        if (!$("authOverlay").hidden) closeAuthDialog();
+        var spOv = $("sponsorOverlay");
+        if (spOv && !spOv.hidden) spOv.hidden = true;
+        var auOv = $("authOverlay");
+        if (auOv && !auOv.hidden) closeAuthDialog();
       }
     });
 
@@ -1922,6 +1984,7 @@
     initSponsor();
     initPwa();
     initAuth();
+    initVip();
     applyI18n();
     renderHub();
     loadLb();

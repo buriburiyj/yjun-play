@@ -40,7 +40,12 @@
       share_text: "I hit {balls} balls on Stage {stage} in Split Ball Breaker — beat me! {url}",
       toast_stage: "Stage {n} cleared!",
       foot: "Split Ball Breaker · Yjun Play · gameit-02 “Every Wall Hit Doubles It”",
-      yt: "▶ Yjun Lab"
+      yt: "▶ Yjun Lab",
+      vip_chip_title: "VIP mode · ads & promos hidden",
+      vip_msg_invalid: "We couldn't find that VIP link. You can keep playing in normal mode.",
+      vip_msg_used: "This VIP link was already claimed on another device. You can keep playing in normal mode.",
+      vip_msg_expired: "This VIP link has expired. You can keep playing in normal mode.",
+      vip_msg_revoked: "This VIP link was revoked. You can keep playing in normal mode."
     },
     ko: {
       hub: "Yjun Play",
@@ -76,7 +81,12 @@
       share_text: "분열 공 브레이커에서 스테이지 {stage}까지 가서 공 {balls}개를 만들었다 — 이겨봐! {url}",
       toast_stage: "스테이지 {n} 클리어!",
       foot: "분열 공 브레이커 · Yjun Play · gameit-02 “Every Wall Hit Doubles It”",
-      yt: "▶ Yjun Lab"
+      yt: "▶ Yjun Lab",
+      vip_chip_title: "VIP 모드 · 광고·홍보 숨김",
+      vip_msg_invalid: "VIP 링크를 찾을 수 없어요. 일반 모드로 계속 플레이할 수 있어요.",
+      vip_msg_used: "이 VIP 링크는 이미 다른 기기에서 사용됐어요. 일반 모드로 계속 플레이할 수 있어요.",
+      vip_msg_expired: "VIP 링크가 만료됐어요. 일반 모드로 계속 플레이할 수 있어요.",
+      vip_msg_revoked: "이 VIP 링크는 회수됐어요. 일반 모드로 계속 플레이할 수 있어요."
     }
   };
 
@@ -1365,6 +1375,35 @@
     if (hud.running !== running) { timerCell.classList.toggle("running", running); hud.running = running; }
   }
 
+  /* ================================================================ VIP pass (no login, ad-free) */
+  var vipMsgCode = "";
+  function updateVipUi() {
+    var on = document.documentElement.classList.contains("vip-clean");
+    var chip = $("vipChip");
+    if (chip) {
+      chip.hidden = !on;
+      if (on) chip.title = t("vip_chip_title");
+    }
+    var nb = $("vipNotice");
+    if (nb && vipMsgCode) {
+      nb.textContent = t("vip_msg_" + vipMsgCode);
+      nb.hidden = false;
+    }
+  }
+  function initVip() {
+    try {
+      var p = new URLSearchParams(location.search);
+      var code = p.get("vip_msg");
+      if (code === "invalid" || code === "used" || code === "expired" || code === "revoked") {
+        vipMsgCode = code;
+        p.delete("vip_msg");
+        var qs = p.toString();
+        history.replaceState(history.state, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+      }
+    } catch (_) {}
+    updateVipUi();
+  }
+
   /* ================================================================ language */
   function applyLang() {
     document.documentElement.lang = S.lang;
@@ -1387,6 +1426,7 @@
       refreshResultTexts();
     }
     syncHud();
+    updateVipUi();
   }
   function refreshResultTexts() {
     var isClear = S.resultKind === "clear";
@@ -1533,6 +1573,7 @@
     buildSprites();
     measureAndResize(true); /* builds bg, stars, and calls layoutWorld → setupDemo */
     applyLang();
+    initVip();
     requestAnimationFrame(frame);
   }
 
