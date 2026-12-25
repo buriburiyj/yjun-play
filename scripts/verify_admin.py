@@ -31,7 +31,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def http(base, method, path, body=None, headers=None, noredirect=False, timeout=25):
-    url = base.rstrip("/") + path
+    url = base.rstrip("/") + "/" + path.lstrip("/")
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("User-Agent", UA)
@@ -233,6 +233,48 @@ def main():
               np.locator(".game-card").count() == 3 and np.locator("#sponsorOpen").is_visible() and np.evaluate("document.documentElement.classList.contains('vip-clean')") is False)
         check("guest / notice console errors 0", len(errors["notice"]) == 0, errors["notice"][:5])
         nctx.close()
+
+        # --- guest regressions: / and /split/ still work with promos + zero console errors
+        g_errors = []
+        gctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR")
+        gpp = gctx.new_page()
+        gpp.on("console", lambda m: g_errors.append("console." + m.type + ": " + m.text) if m.type == "error" else None)
+        gpp.on("pageerror", lambda e: g_errors.append("pageerror: " + str(e)))
+        gpp.on("response", lambda r: g_errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
+        gpp.goto(base, wait_until="networkidle")
+        gpp.wait_for_timeout(700)
+        check("guest /: 3 game cards, promos visible, not vip-clean",
+              gpp.locator(".game-card").count() == 3 and gpp.locator("#sponsorOpen").is_visible() and gpp.locator("[data-promo]").count() >= 3 and gpp.evaluate("document.documentElement.classList.contains('vip-clean')") is False)
+        gpp.locator('button[data-play="button"]').click()
+        gpp.wait_for_timeout(450)
+        check("guest /: first free play opens game view (no login wall)", gpp.locator("#viewGame").is_visible() and gpp.locator("#dpStartBtn").is_visible() and gpp.locator("#authOverlay").is_hidden())
+        gpp.goto(base + "split/", wait_until="networkidle")
+        gpp.wait_for_timeout(600)
+        check("guest /split/: loads, PLAY visible, Yjun Lab footer promo intact, no VIP chip",
+              gpp.locator("#playBtn").is_visible() and gpp.locator(".sbb-foot [data-promo]").count() == 1 and gpp.locator("#vipChip").is_hidden())
+        gpp.locator("#playBtn").click()
+        gpp.wait_for_timeout(500)
+        mode = gpp.evaluate("window.__sbb ? window.__sbb.state().mode : 'no-hook'")
+        check("guest /split/: PLAY starts game (mode leaves title)", mode in ("aim", "playing"), mode)
+        check("guest / and /split/ (mobile) console errors 0", len(g_errors) == 0, g_errors[:5])
+        gctx.close()
+
+        # --- desktop guest regression
+        gd_errors = []
+        gdctx = browser.new_context(viewport={"width": 1280, "height": 800}, locale="ko-KR")
+        gdp = gdctx.new_page()
+        gdp.on("console", lambda m: gd_errors.append("console." + m.type + ": " + m.text) if m.type == "error" else None)
+        gdp.on("pageerror", lambda e: gd_errors.append("pageerror: " + str(e)))
+        gdp.on("response", lambda r: gd_errors.append(f"HTTP {r.status} {r.url}") if r.status >= 400 else None)
+        gdp.goto(base, wait_until="networkidle")
+        gdp.wait_for_timeout(700)
+        check("desktop guest /: 3 cards in a row, yt-chip + footer promos visible, overflow 0",
+              gdp.locator(".game-card").count() == 3 and gdp.locator(".yt-chip").is_visible() and gdp.locator("#sponsorOpen").is_visible() and gdp.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth") <= 0)
+        gdp.goto(base + "split/", wait_until="networkidle")
+        gdp.wait_for_timeout(500)
+        check("desktop guest /split/: PLAY visible + footer promo visible", gdp.locator("#playBtn").is_visible() and gdp.locator(".sbb-foot [data-promo]").count() == 1)
+        check("desktop guest / and /split/ console errors 0", len(gd_errors) == 0, gd_errors[:5])
+        gdctx.close()
         browser.close()
 
     # ================================================================ 8. cleanup QA challenge keys from live KV

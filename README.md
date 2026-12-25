@@ -54,7 +54,7 @@ work/yjun-play/
 ├─ public/
 │  ├─ index.html            # 허브·게임 뷰·결과·스폰서 모달·PWA 배너 + SEO 메타
 │  ├─ assets/styles.css     # 다크 네온 아케이드 스타일
-│  ├─ assets/i18n.js        # KO/EN/JA 단일 테이블 (186키)
+│  ├─ assets/i18n.js        # KO/EN/JA 단일 테이블 (200키)
 │  ├─ assets/app.js         # 허브·게임 3종·도전장·랭킹·구독·스폰서·PWA·로그인/프로필 동기화 + VIP 모드
 │  ├─ _worker.js            # /api/auth/*·/api/profile·/api/leaderboard·/api/subscribe·/api/sponsor-inquiry·/api/health + 패스키 어드민·VIP 훅
 │  ├─ _lib/passkey-admin.js # 재사용 WebAuthn 패스키 어드민 + VIP 초대 모듈 (다른 5개 사이트 이식용, _lib/README.md)
