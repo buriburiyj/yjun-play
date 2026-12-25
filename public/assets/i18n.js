@@ -31,6 +31,14 @@
       "Numbers 1→N flash briefly then vanish. Tap them in order within 30 seconds. One more number each round.",
       "一瞬で消える数字1→Nを30秒以内に順番にタップ。ラウンドごとに数字が1つ増える。"
     ],
+    sp_card_badge: ["NEW · 캐주얼 물리 액션", "NEW · casual physics arcade", "NEW · カジュアル物理アクション"],
+    sp_card_title: ["분열 공 브레이커", "Split Ball Breaker", "分裂ボールブレイカー"],
+    sp_card_desc: [
+      "벽에 부딪힐 때마다 공이 2배로! 1개가 2,048개가 되어 번호 블록과 코어를 부순다. 가입 없이 바로 플레이.",
+      "Every wall hit doubles the ball! Grow 1 ball into 2,048 and smash the numbered bricks and core. Play instantly, no sign-up.",
+      "壁に当たるたびにボールが2倍！1個が2,048個になって番号ブロックとコアを壊せ。登録なしで今すぐプレイ。"
+    ],
+    sp_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
     play_btn: ["플레이", "Play", "プレイ"],
     best_value: ["최고 {score}점", "Best {score}", "自己ベスト {score}点"],
     best_none: ["아직 기록 없음", "No record yet", "記録なし"],
