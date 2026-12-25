@@ -80,7 +80,10 @@ const HTML_FILES = new Map([
   ["/index.html", "index.html"],
   ["/split", "split/index.html"],
   ["/split/", "split/index.html"],
-  ["/split/index.html", "split/index.html"]
+  ["/split/index.html", "split/index.html"],
+  ["/ring", "ring/index.html"],
+  ["/ring/", "ring/index.html"],
+  ["/ring/index.html", "ring/index.html"]
 ]);
 const assets = {
   async fetch(req) {
@@ -113,7 +116,7 @@ const suite = createAdminSuite({
   cookiePrefix: "yp",
   setupTokenEnv: "ADMIN_SETUP_TOKEN",
   secretEnvs: ["ADMIN_SESSION_SECRET", "AUTH_SECRET"],
-  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html"]
+  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html", "/ring", "/ring/", "/ring/index.html"]
 });
 
 async function call(method, pathname, opts) {
@@ -414,7 +417,7 @@ let vipCookie = "";
 
   const cr = await callJson("POST", "/api/admin/invites", { body: { label: "친구 A", expiresIn: "7d", maxDevices: 1 }, headers: { Cookie: adminCookie } });
   const inv = cr.data && cr.data.invite;
-  check("create VIP invite → 200 with ?vip= url", cr.status === 200 && inv && inv.label === "친구 A" && inv.maxDevices === 1 && inv.status === "active" && cr.data.url === ORIGIN + "/?vip=" + inv.token && cr.data.splitUrl === ORIGIN + "/split/?vip=" + inv.token, cr.data);
+  check("create VIP invite → 200 with ?vip= url", cr.status === 200 && inv && inv.label === "친구 A" && inv.maxDevices === 1 && inv.status === "active" && cr.data.url === ORIGIN + "/?vip=" + inv.token && cr.data.splitUrl === ORIGIN + "/split/?vip=" + inv.token && cr.data.ringUrl === ORIGIN + "/ring/?vip=" + inv.token && inv.ringUrl === ORIGIN + "/ring/?vip=" + inv.token, cr.data);
   inviteToken = inv.token;
   check("invite token random (>= 30 chars base64url)", /^[A-Za-z0-9_-]{30,}$/.test(inviteToken), inviteToken.length);
 
@@ -443,6 +446,8 @@ let vipCookie = "";
   // ?vip= preserves other params (lang)
   const claimLang = await call("GET", "/split/?vip=" + inviteToken + "&lang=ko", { allowDoc: true, headers: { Cookie: vipCookie } });
   check("?vip= strip keeps other query params (/split/?lang=ko)", claimLang.status === 302 && claimLang.headers.get("location") === "/split/?lang=ko", claimLang.headers.get("location"));
+  const claimRing = await call("GET", "/ring/?vip=" + inviteToken + "&lang=ko", { allowDoc: true, headers: { Cookie: vipCookie } });
+  check("?vip= strip on /ring/ keeps other query params (/ring/?lang=ko)", claimRing.status === 302 && claimRing.headers.get("location") === "/ring/?lang=ko", claimRing.headers.get("location"));
 
   // VIP status API
   const st1 = await callJson("GET", "/api/vip/status", { headers: { Cookie: vipCookie } });
@@ -463,6 +468,11 @@ let vipCookie = "";
   check("VIP GET /split/ → 200 vip-clean script + promo stripped", splitVip.status === 200 && splitHtml.includes('classList.add("vip-clean")') && splitHtml.includes('sbb-foot') && !splitHtml.includes('data-promo'), { status: splitVip.status, promo: splitHtml.includes('data-promo') });
   check("VIP /split/ canvas + HUD intact", splitHtml.includes('id="game"') && splitHtml.includes('id="hud"') && splitHtml.includes('id="titleScreen"'));
 
+  const ringVip = await call("GET", "/ring/", { allowDoc: true, headers: { Cookie: vipCookie } });
+  const ringHtml = await ringVip.text();
+  check("VIP GET /ring/ → 200 vip-clean script + promo stripped", ringVip.status === 200 && ringHtml.includes('classList.add("vip-clean")') && ringHtml.includes('ring-foot') && !ringHtml.includes('data-promo'), { status: ringVip.status, promo: ringHtml.includes('data-promo') });
+  check("VIP /ring/ canvas + HUD + title intact", ringHtml.includes('id="game"') && ringHtml.includes('id="hud"') && ringHtml.includes('id="titleScreen"') && ringHtml.includes('id="goalPill"'));
+
   // non-VIP page untouched (handleDocument returns null so ASSETS serves original)
   const anonDoc = await call("GET", "/", { allowDoc: true });
   check("non-VIP GET / handleDocument → null (original HTML served)", anonDoc === null || anonDoc === undefined, anonDoc && anonDoc.status);
@@ -470,6 +480,10 @@ let vipCookie = "";
   check("original HTML still has data-promo promos + no vip-clean script", anonHtml.includes("data-promo") && anonHtml.includes("cross-promo") && anonHtml.includes("sponsorOpen") && !anonHtml.includes('classList.add("vip-clean")'));
   const anonSplit = await call("GET", "/split/", { allowDoc: true });
   check("non-VIP GET /split/ handleDocument → null", anonSplit === null || anonSplit === undefined, anonSplit && anonSplit.status);
+  const anonRing = await call("GET", "/ring/", { allowDoc: true });
+  check("non-VIP GET /ring/ handleDocument → null", anonRing === null || anonRing === undefined, anonRing && anonRing.status);
+  const anonRingHtml = await (await assets.fetch(new Request(ORIGIN + "/ring/"))).text();
+  check("original /ring/ HTML still has data-promo + no vip-clean script", anonRingHtml.includes("data-promo") && !anonRingHtml.includes('classList.add("vip-clean")'));
 
   // invites listing
   const listInv = await callJson("GET", "/api/admin/invites", { headers: { Cookie: adminCookie } });

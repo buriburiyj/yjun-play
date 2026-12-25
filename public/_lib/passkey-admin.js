@@ -382,7 +382,7 @@ export function createAdminSuite(config) {
     cookiePrefix: "site",
     setupTokenEnv: "ADMIN_SETUP_TOKEN",
     secretEnvs: ["ADMIN_SESSION_SECRET", "AUTH_SECRET"],
-    vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html"],
+    vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html", "/ring", "/ring/", "/ring/index.html"],
     sessionTtlSec: 60 * 60 * 24 * 7,
     challengeTtlSec: 300,
     maxDevicesCap: 20,
@@ -531,7 +531,8 @@ export function createAdminSuite(config) {
       lastUsedAt: lastUsed,
       revokedAt: inv.revokedAt || null,
       url: base + "?vip=" + token,
-      splitUrl: base + "split/?vip=" + token
+      splitUrl: base + "split/?vip=" + token,
+      ringUrl: base + "ring/?vip=" + token
     };
   }
 
@@ -989,7 +990,7 @@ export function createAdminSuite(config) {
       lastUsedAt: null
     };
     await kv.put(KV_VIP + token, JSON.stringify(rec));
-    return json({ ok: true, invite: publicInvite(rec, url, sc.local), url: rec.token ? baseUrlOf(url, sc.local) + "?vip=" + token : "", splitUrl: baseUrlOf(url, sc.local) + "split/?vip=" + token });
+    return json({ ok: true, invite: publicInvite(rec, url, sc.local), url: rec.token ? baseUrlOf(url, sc.local) + "?vip=" + token : "", splitUrl: baseUrlOf(url, sc.local) + "split/?vip=" + token, ringUrl: baseUrlOf(url, sc.local) + "ring/?vip=" + token });
   }
 
   async function handleInviteRevoke(request, env, url) {

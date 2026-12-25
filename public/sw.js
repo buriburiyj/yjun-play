@@ -1,5 +1,5 @@
 /* Yjun Play service worker — app-shell offline cache */
-const CACHE = "yjun-play-v12";
+const CACHE = "yjun-play-v13";
 const SHELL = [
   "/",
   "/index.html",
@@ -11,7 +11,10 @@ const SHELL = [
   "/icons/icon-512.png",
   "/split/",
   "/split/split.css",
-  "/split/split.js"
+  "/split/split.js",
+  "/ring/",
+  "/ring/ring.css",
+  "/ring/ring.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -37,15 +40,15 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate") {
-    const isSplit = url.pathname.startsWith("/split");
+    const standalone = url.pathname.startsWith("/split") ? "/split/" : (url.pathname.startsWith("/ring") ? "/ring/" : "");
     event.respondWith(
       fetch(req).then((res) => {
-        if (!isSplit) {
+        if (!standalone) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
         }
         return res;
-      }).catch(() => caches.match(isSplit ? (req.url.split("?")[0]) : "/index.html").then((r) => r || caches.match(isSplit ? "/split/" : "/")))
+      }).catch(() => caches.match(standalone ? req.url.split("?")[0] : "/index.html").then((r) => r || caches.match(standalone || "/")))
     );
     return;
   }

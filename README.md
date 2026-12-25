@@ -8,6 +8,17 @@
 2. **⚡ 반응속도 & 정확히 5.00초 멈추기** — ① 초록불 반응 3회 평균(ms) ② 숨긴 타이머를 감으로 5.00초에 정지(오차 ms). 각 1000점 만점, 합산 최대 2000점.
 3. **🧠 순간 기억 그리드** — 숫자 1→N이 잠깐 보였다가 사라지면 30초 안에 순서대로 탭. 라운드마다 4→12개로 증가. 라운드 100점 + 남은 시간 보너스.
 
+## 단독 아케이드 게임 2종
+- **🌀 링 탈출 5%** (`/ring/`, `gameit-03` “Every Bounce Makes It 5% Faster” 연동): 링 안의 공이 링에 튕길 때마다 **+5% 가속**(HUD `×speed`·mph·바운스, 44바운스 ×8.56 = 120 mph). 링을 드래그(비틀기)·좌/우 탭으로 돌려 작은 틈을 피하다가, 스테이지 목표 배율(스테이지 1 ×1.34 → 3바운스마다 +1, 44바운스부터는 분쇄)을 채우면 틈을 공 쪽으로 맞춰 탈출. 스테이지마다 빨라지고·틈이 작아지고·4스테이지부터 2겹, 8스테이지부터 3겹 링. 44번째 바운스에서 링 분쇄(×8.56, 24조각). EN/KO 1탭 토글(기본 EN, 한국어 브라우저는 KO), localStorage 최고 기록, 1탭 공유 문구. 로그인 없음.
+- **💥 분열 공 브레이커** (`/split/`, `gameit-02`): 공 1개가 벽에 부딪힐 때마다 2배(최대 2,048개), 번호 블록·코어 격파, 16초 타임어택. 스테이지별 점수·로컬 최고 기록·공유 문구.
+
+## 단독 게임 QA
+```bash
+# 로컬: wrangler pages dev public --port 8899 --ip 127.0.0.1 --kv PLAY_KV
+python3 scripts/verify_ring.py --base http://127.0.0.1:8899/ --shots shots_ring   # 95 checks
+python3 scripts/verify_ring.py --base https://yjun-play.pages.dev/ --live --mobile-shot downloads/ring-escape-mobile.png --desktop-shot downloads/ring-escape-desktop.png
+```
+
 ## 기능
 - **친구 도전장 링크**: 결과 화면 `[🔗 도전장 링크 복사]` → `?game=reflex&challenger=닉네임&score=1234` → 진입 시 상단 `🔥 닉네임님의 기록(N점) 깨기 도전!` 배너, 기록 화면에서 승/무/패 판정.
 - **실시간 랭킹 TOP 10** (`_worker.js` + `PLAY_KV`): `GET /api/leaderboard?game=button|reflex|memory`, `POST /api/leaderboard {game,name,score}`. 빈 닉네임·12자 초과·기호만·링크·욕설·게임별 점수 범위(button 0–1200, reflex/memory 0–2000) 서버 검증, IP 레이트리밋.
@@ -59,12 +70,15 @@ work/yjun-play/
 │  ├─ _worker.js            # /api/auth/*·/api/profile·/api/leaderboard·/api/subscribe·/api/sponsor-inquiry·/api/health + 패스키 어드민·VIP 훅
 │  ├─ _lib/passkey-admin.js # 재사용 WebAuthn 패스키 어드민 + VIP 초대 모듈 (다른 5개 사이트 이식용, _lib/README.md)
 │  ├─ admin/                # /admin/ 관리자 콘솔 (index.html·admin.css·admin.js)
-│  ├─ _routes.json          # /api/* + VIP 문서 페이지(`/`, `/split/`)만 Worker 라우팅
+│  ├─ split/                # /split/ 분열 공 브레이커 (index.html·split.css·split.js)
+│  ├─ ring/                 # /ring/ 링 탈출 5% (index.html·ring.css·ring.js)
+│  ├─ _routes.json          # /api/* + VIP 문서 페이지(`/`, `/split/`, `/ring/`)만 Worker 라우팅
 │  ├─ manifest.webmanifest, sw.js, _headers, robots.txt, sitemap.xml, og-image.png
 │  └─ icons/                # icon.svg·192·512·maskable·apple-touch
 └─ scripts/
    ├─ make_assets.py        # 아이콘·OG 이미지 생성
    ├─ smoke.py              # 로컬 스모크 (콘솔·오버플로·다국어)
+   ├─ verify_ring.py        # /ring/ QA (정적·허브 카드·물리·입력·스테이지 클리어/분쇄/리셋·스크린샷, 95 checks)
    ├─ verify.py             # Playwright 라이브 검증 + API 실동작 + 스크린샷
    ├─ test_admin.mjs        # 패스키 어드민 + VIP 오프라인 통합 테스트 (84 checks)
    └─ verify_admin_e2e.py   # 로컬 wrangler dev + 가상 인증기 E2E (35 checks)
@@ -85,4 +99,5 @@ $WR pages deploy public --project-name yjun-play --branch=main --commit-dirty=tr
 ```bash
 export LD_LIBRARY_PATH=/workspace/.libs/pw/usr/lib/x86_64-linux-gnu:/workspace/.libs/nspr/usr/lib/x86_64-linux-gnu
 python3 scripts/verify.py --base https://yjun-play.pages.dev/ --shots shots --live-api
+python3 scripts/verify_ring.py --base https://yjun-play.pages.dev/ --shots shots_ring --live
 ```

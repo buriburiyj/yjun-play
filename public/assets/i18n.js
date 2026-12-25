@@ -31,6 +31,14 @@
       "Numbers 1→N flash briefly then vanish. Tap them in order within 30 seconds. One more number each round.",
       "一瞬で消える数字1→Nを30秒以内に順番にタップ。ラウンドごとに数字が1つ増える。"
     ],
+    ring_card_badge: ["NEW · 원형 탄성 액션", "NEW · circular bounce arcade", "NEW · 円形バウンスアクション"],
+    ring_card_title: ["링 탈출 5%", "Ring Escape 5%", "リング・エスケープ 5%"],
+    ring_card_desc: [
+      "튕길 때마다 5% 빨라지는 공! 링을 돌려 작은 틈으로 탈출시키거나, ×8.56에서 링을 부숴라. 가입 없이 바로 플레이.",
+      "Every bounce makes the ball 5% faster! Twist the ring, line up the tiny gap and escape — or shatter it at ×8.56. Play instantly, no sign-up.",
+      "弾くたびに5%速くなるボール！リングを回して小さな隙間から脱出―×8.56でリングを砕け。登録なしで今すぐプレイ。"
+    ],
+    ring_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
     sp_card_badge: ["NEW · 캐주얼 물리 액션", "NEW · casual physics arcade", "NEW · カジュアル物理アクション"],
     sp_card_title: ["분열 공 브레이커", "Split Ball Breaker", "分裂ボールブレイカー"],
     sp_card_desc: [

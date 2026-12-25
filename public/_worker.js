@@ -27,7 +27,7 @@ const adminSuite = createAdminSuite({
   cookiePrefix: "yp",
   setupTokenEnv: "ADMIN_SETUP_TOKEN",
   secretEnvs: ["ADMIN_SESSION_SECRET", "AUTH_SECRET"],
-  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html"]
+  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html", "/ring", "/ring/", "/ring/index.html"]
 });
 
 const JSON_HEADERS = {

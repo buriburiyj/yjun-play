@@ -10,6 +10,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 /split/*
   Cache-Control: public, max-age=0, must-revalidate
+/ring/*
+  Cache-Control: public, max-age=0, must-revalidate
 /icons/*
   Cache-Control: public, max-age=86400
 /og-image.png

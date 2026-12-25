@@ -6,3 +6,4 @@ __pycache__/
 .dev.vars
 shots_live_check/
 shots_admin/
+shots_ring/

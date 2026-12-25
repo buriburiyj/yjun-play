@@ -286,7 +286,7 @@ def main():
         check("mobile 390x844 horizontal overflow 0", ov_m <= 0, ov_m)
         check("mobile 3 game cards", mp.locator(".game-card").count() == 3, mp.locator(".game-card").count())
         kc = mp.evaluate("Object.keys(I18N).map(k => [k, Object.keys(I18N[k]).length])")
-        check("i18n KO/EN/JA key counts equal (200)", all(c == 200 for _, c in kc) and len(kc) == 3, kc)
+        check("i18n KO/EN/JA key counts equal (204)", all(c == 204 for _, c in kc) and len(kc) == 3, kc)
         missing = mp.evaluate("""() => {
             const keys = new Set();
             document.querySelectorAll('[data-i18n],[data-i18n-ph],[data-i18n-aria]').forEach(n => {
