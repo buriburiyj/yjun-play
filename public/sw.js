@@ -1,5 +1,5 @@
 /* Yjun Play service worker — app-shell offline cache */
-const CACHE = "yjun-play-v13";
+const CACHE = "yjun-play-v14";
 const SHELL = [
   "/",
   "/index.html",
@@ -14,7 +14,10 @@ const SHELL = [
   "/split/split.js",
   "/ring/",
   "/ring/ring.css",
-  "/ring/ring.js"
+  "/ring/ring.js",
+  "/parry/",
+  "/parry/parry.css",
+  "/parry/parry.js"
 ];
 
 self.addEventListener("install", (event) => {
@@ -40,7 +43,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate") {
-    const standalone = url.pathname.startsWith("/split") ? "/split/" : (url.pathname.startsWith("/ring") ? "/ring/" : "");
+    const standalone = url.pathname.startsWith("/split") ? "/split/" : (url.pathname.startsWith("/ring") ? "/ring/" : (url.pathname.startsWith("/parry") ? "/parry/" : ""));
     event.respondWith(
       fetch(req).then((res) => {
         if (!standalone) {

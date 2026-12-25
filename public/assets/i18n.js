@@ -31,6 +31,14 @@
       "Numbers 1→N flash briefly then vanish. Tap them in order within 30 seconds. One more number each round.",
       "一瞬で消える数字1→Nを30秒以内に順番にタップ。ラウンドごとに数字が1つ増える。"
     ],
+    pr_card_badge: ["NEW · 원버튼 타이밍 패링", "NEW · one-tap timing parry", "NEW · ワンタップ・タイミングパリィ"],
+    pr_card_title: ["셔링크 패리", "Shrink Parry", "シュリンク・パリィ"],
+    pr_card_desc: [
+      "벽이 좁아지는 네온 사각형 — 공이 벽에 닿는 순간 탭! PERFECT는 벽을 밀어내고, 놓치면 0.25초 만에 즉시 재시작. 가입 없이 바로 플레이.",
+      "A glowing ball, a shrinking neon square — tap the instant the closing ring hits! PERFECT pushes walls back, a miss retries in 0.25s. Play now, no sign-up.",
+      "縮むネオン枠の中をボールが飛ぶ — 閉じるリングが重なる瞬間にタップ！PERFECTで壁が押し戻り、ミスは0.25秒で即リトライ。登録なしで今すぐプレイ。"
+    ],
+    pr_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
     ring_card_badge: ["NEW · 원형 탄성 액션", "NEW · circular bounce arcade", "NEW · 円形バウンスアクション"],
     ring_card_title: ["링 탈출 5%", "Ring Escape 5%", "リング・エスケープ 5%"],
     ring_card_desc: [

@@ -83,7 +83,10 @@ const HTML_FILES = new Map([
   ["/split/index.html", "split/index.html"],
   ["/ring", "ring/index.html"],
   ["/ring/", "ring/index.html"],
-  ["/ring/index.html", "ring/index.html"]
+  ["/ring/index.html", "ring/index.html"],
+  ["/parry", "parry/index.html"],
+  ["/parry/", "parry/index.html"],
+  ["/parry/index.html", "parry/index.html"]
 ]);
 const assets = {
   async fetch(req) {
@@ -116,7 +119,7 @@ const suite = createAdminSuite({
   cookiePrefix: "yp",
   setupTokenEnv: "ADMIN_SETUP_TOKEN",
   secretEnvs: ["ADMIN_SESSION_SECRET", "AUTH_SECRET"],
-  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html", "/ring", "/ring/", "/ring/index.html"]
+  vipPages: ["/", "/index.html", "/split", "/split/", "/split/index.html", "/ring", "/ring/", "/ring/index.html", "/parry", "/parry/", "/parry/index.html"]
 });
 
 async function call(method, pathname, opts) {
@@ -417,7 +420,7 @@ let vipCookie = "";
 
   const cr = await callJson("POST", "/api/admin/invites", { body: { label: "친구 A", expiresIn: "7d", maxDevices: 1 }, headers: { Cookie: adminCookie } });
   const inv = cr.data && cr.data.invite;
-  check("create VIP invite → 200 with ?vip= url", cr.status === 200 && inv && inv.label === "친구 A" && inv.maxDevices === 1 && inv.status === "active" && cr.data.url === ORIGIN + "/?vip=" + inv.token && cr.data.splitUrl === ORIGIN + "/split/?vip=" + inv.token && cr.data.ringUrl === ORIGIN + "/ring/?vip=" + inv.token && inv.ringUrl === ORIGIN + "/ring/?vip=" + inv.token, cr.data);
+  check("create VIP invite → 200 with ?vip= url", cr.status === 200 && inv && inv.label === "친구 A" && inv.maxDevices === 1 && inv.status === "active" && cr.data.url === ORIGIN + "/?vip=" + inv.token && cr.data.splitUrl === ORIGIN + "/split/?vip=" + inv.token && cr.data.ringUrl === ORIGIN + "/ring/?vip=" + inv.token && inv.ringUrl === ORIGIN + "/ring/?vip=" + inv.token && cr.data.parryUrl === ORIGIN + "/parry/?vip=" + inv.token && inv.parryUrl === ORIGIN + "/parry/?vip=" + inv.token, cr.data);
   inviteToken = inv.token;
   check("invite token random (>= 30 chars base64url)", /^[A-Za-z0-9_-]{30,}$/.test(inviteToken), inviteToken.length);
 
@@ -448,6 +451,8 @@ let vipCookie = "";
   check("?vip= strip keeps other query params (/split/?lang=ko)", claimLang.status === 302 && claimLang.headers.get("location") === "/split/?lang=ko", claimLang.headers.get("location"));
   const claimRing = await call("GET", "/ring/?vip=" + inviteToken + "&lang=ko", { allowDoc: true, headers: { Cookie: vipCookie } });
   check("?vip= strip on /ring/ keeps other query params (/ring/?lang=ko)", claimRing.status === 302 && claimRing.headers.get("location") === "/ring/?lang=ko", claimRing.headers.get("location"));
+  const claimParry = await call("GET", "/parry/?vip=" + inviteToken + "&lang=ko", { allowDoc: true, headers: { Cookie: vipCookie } });
+  check("?vip= strip on /parry/ keeps other query params (/parry/?lang=ko)", claimParry.status === 302 && claimParry.headers.get("location") === "/parry/?lang=ko", claimParry.headers.get("location"));
 
   // VIP status API
   const st1 = await callJson("GET", "/api/vip/status", { headers: { Cookie: vipCookie } });
@@ -473,6 +478,11 @@ let vipCookie = "";
   check("VIP GET /ring/ → 200 vip-clean script + promo stripped", ringVip.status === 200 && ringHtml.includes('classList.add("vip-clean")') && ringHtml.includes('ring-foot') && !ringHtml.includes('data-promo'), { status: ringVip.status, promo: ringHtml.includes('data-promo') });
   check("VIP /ring/ canvas + HUD + title intact", ringHtml.includes('id="game"') && ringHtml.includes('id="hud"') && ringHtml.includes('id="titleScreen"') && ringHtml.includes('id="goalPill"'));
 
+  const parryVip = await call("GET", "/parry/", { allowDoc: true, headers: { Cookie: vipCookie } });
+  const parryHtml = await parryVip.text();
+  check("VIP GET /parry/ → 200 vip-clean script + promo stripped", parryVip.status === 200 && parryHtml.includes('classList.add("vip-clean")') && parryHtml.includes('parry-foot') && !parryHtml.includes('data-promo'), { status: parryVip.status, promo: parryHtml.includes('data-promo') });
+  check("VIP /parry/ canvas + HUD + title intact", parryHtml.includes('id="game"') && parryHtml.includes('id="hud"') && parryHtml.includes('id="titleScreen"') && parryHtml.includes('id="hudScore"') && parryHtml.includes('id="hudStreak"'));
+
   // non-VIP page untouched (handleDocument returns null so ASSETS serves original)
   const anonDoc = await call("GET", "/", { allowDoc: true });
   check("non-VIP GET / handleDocument → null (original HTML served)", anonDoc === null || anonDoc === undefined, anonDoc && anonDoc.status);
@@ -484,6 +494,10 @@ let vipCookie = "";
   check("non-VIP GET /ring/ handleDocument → null", anonRing === null || anonRing === undefined, anonRing && anonRing.status);
   const anonRingHtml = await (await assets.fetch(new Request(ORIGIN + "/ring/"))).text();
   check("original /ring/ HTML still has data-promo + no vip-clean script", anonRingHtml.includes("data-promo") && !anonRingHtml.includes('classList.add("vip-clean")'));
+  const anonParry = await call("GET", "/parry/", { allowDoc: true });
+  check("non-VIP GET /parry/ handleDocument → null", anonParry === null || anonParry === undefined, anonParry && anonParry.status);
+  const anonParryHtml = await (await assets.fetch(new Request(ORIGIN + "/parry/"))).text();
+  check("original /parry/ HTML still has data-promo + no vip-clean script", anonParryHtml.includes("data-promo") && !anonParryHtml.includes('classList.add("vip-clean")'));
 
   // invites listing
   const listInv = await callJson("GET", "/api/admin/invites", { headers: { Cookie: adminCookie } });
@@ -514,6 +528,10 @@ console.log("\n== 6. expiry, invalid, multi-device, unlimited VIP invites ==");
   // invalid token
   const bad = await call("GET", "/?vip=not-a-real-token", { allowDoc: true });
   check("unknown token → 302 /?vip_msg=invalid", bad.status === 302 && bad.headers.get("location") === "/?vip_msg=invalid", bad.headers.get("location"));
+  const badParry = await call("GET", "/parry/?vip=not-a-real-token", { allowDoc: true });
+  check("unknown token on /parry/ → 302 /parry/?vip_msg=invalid", badParry.status === 302 && badParry.headers.get("location") === "/parry/?vip_msg=invalid", badParry.headers.get("location"));
+  const badParry2 = await call("GET", "/parry/?vip=unknown", { allowDoc: true });
+  check("/parry/?vip=unknown → 302 vip_msg=invalid (brief check)", badParry2.status === 302 && badParry2.headers.get("location") === "/parry/?vip_msg=invalid", badParry2.headers.get("location"));
 
   // multi-device invite
   const cr2 = await callJson("POST", "/api/admin/invites", { body: { label: "가족", expiresIn: "30d", maxDevices: 2 }, headers: { Cookie: adminCookie } });
