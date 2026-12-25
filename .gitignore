@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 
 .dev.vars
+shots_live_check/
+shots_admin/
