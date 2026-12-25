@@ -867,18 +867,18 @@ export function createAdminSuite(config) {
   }
 
   async function handleLogout(request, env) {
-    if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
     if (!kvOf(env) || !secretOf(env)) return json({ ok: false, error: "admin_not_configured" }, 503);
     const session = await getAdminSession(request, env);
     if (!session) return json({ ok: false, error: "unauthorized" }, 401);
+    if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
     try { await kvOf(env).delete(KV_SESS + session.sid); } catch (_) {}
     return json({ ok: true }, 200, { "Set-Cookie": clearCookieHeader(ADMIN_COOKIE, siteContext(new URL(request.url)).local) });
   }
 
   async function handleMe(request, env) {
-    if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
     const auth = await requireAdmin(request, env);
     if (auth.res) return auth.res;
+    if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
     let label = "";
     try {
       const rec = await kvOf(env).get(KV_CRED + auth.session.credId, "json");
@@ -888,9 +888,9 @@ export function createAdminSuite(config) {
   }
 
   async function handleOverview(request, env, url) {
-    if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
     const auth = await requireAdmin(request, env);
     if (auth.res) return auth.res;
+    if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
     const kv = kvOf(env);
     const creds = await listCreds(kv);
     const invites = await listInvites(kv);
@@ -915,9 +915,9 @@ export function createAdminSuite(config) {
   }
 
   async function handlePasskeys(request, env, url) {
+    const auth = await requireAdmin(request, env);
+    if (auth.res) return auth.res;
     if (request.method === "GET") {
-      const auth = await requireAdmin(request, env);
-      if (auth.res) return auth.res;
       const creds = await listCreds(kvOf(env));
       return json({
         ok: true,
@@ -931,9 +931,9 @@ export function createAdminSuite(config) {
   }
 
   async function handlePasskeyDelete(request, env, url) {
-    if (request.method !== "POST" && request.method !== "DELETE") return json({ ok: false, error: "method_not_allowed" }, 405);
     const auth = await requireAdmin(request, env);
     if (auth.res) return auth.res;
+    if (request.method !== "POST" && request.method !== "DELETE") return json({ ok: false, error: "method_not_allowed" }, 405);
     const parsed = await readJsonBody(request, 2048);
     if (parsed.error) return json({ ok: false, error: parsed.error }, 400);
     const id = String(parsed.body.id || "");
@@ -993,9 +993,9 @@ export function createAdminSuite(config) {
   }
 
   async function handleInviteRevoke(request, env, url) {
-    if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
     const auth = await requireAdmin(request, env);
     if (auth.res) return auth.res;
+    if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
     const parsed = await readJsonBody(request, 2048);
     if (parsed.error) return json({ ok: false, error: parsed.error }, 400);
     const token = String(parsed.body.token || "");
