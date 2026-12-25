@@ -2,9 +2,10 @@
  * A glowing ball zips wall to wall inside a dark neon square that shrinks as you go.
  * A closing timing ring converges on the impact point (wall highlight + ring turns
  * lime in the GOOD window, white-gold in the PERFECT window) so every parry is readable.
- *   PERFECT (<= 0.075s before impact): 70ms hitstop, gold shockwave, sword clang, walls push BACK OUT
- *   GOOD    (<= 0.155s):               green sparks, small chime, walls shrink slightly
- *   MISS    (too early / too late):    shatter + crimson flash + bass thud, 0.25s instant retry
+ *   PERFECT (0 .. 0.115s before impact): 70ms hitstop, gold shockwave, sword clang, walls push BACK OUT
+ *   GOOD    (0 .. 0.235s before impact, plus a 0.05s post-impact grace while the ball kisses the wall):
+ *                                     green sparks, small chime, walls shrink slightly
+ *   MISS    (too early / more than 0.05s late): shatter + crimson flash + bass thud, 0.25s instant retry
  * Every 5 parries: speed up, shrink the minimum room, mood cyan → lime → gold → orange → crimson-white.
  * Streak 15+: occasional glowing speed-up feint (the telegraph still reads live time-to-impact).
  * No login, no libraries, pure canvas + Web Audio procedural SFX. */
@@ -50,7 +51,7 @@
     ko: {
       hub: "Yjun Play",
       kicker: "YJUN PLAY ARCADE",
-      tagline: "단 한 번의 탭, 0.075초의 완벽한 타이밍.",
+      tagline: "단 한 번의 탭, 0.115초의 완벽한 타이밍.",
       title_desc: "공이 벽으로 날아온다 — 다가오는 링이 목표 링에 닿는 순간 탭! PERFECT는 벽을 바깥으로 밀어내고, 한 번 놓치면 즉시 다시 시작된다.",
       how1: "👆 부딪히기 직전에 탭",
       how2: "✨ PERFECT는 벽을 바깥으로",
@@ -84,14 +85,15 @@
   };
 
   /* ================================================================ constants */
-  var PERFECT_W = 0.075;          // perfect window (s before impact)
-  var GOOD_W = 0.155;             // good window (s before impact)
+  var PERFECT_W = 0.115;          // perfect window (s before impact)
+  var GOOD_W = 0.235;             // good window (s before impact)
+  var POST_GRACE = 0.05;          // forgiving grace (s) after the ball kisses the wall → still GOOD
   var COOLDOWN_MS = 150;          // double-tap guard right after a parry
   var HITSTOP = 0.070;            // 70ms freeze on PERFECT
   var RETRY_DELAY = 0.25;         // instant zero-lag retry after MISS
   var A_MAX = 170;                // max arena half-size (world units)
   var BALL_R = 11;                // ball radius (world units)
-  var BASE_SPEED = 195;           // world units / s at tier 0
+  var BASE_SPEED = 156;           // world units / s at tier 0 (≈ -20% vs the first release's 195: readable opening)
   var SPEED_STEP = 0.08;          // +8% per 5 parries
   var SPEED_CAP = 2.4;
   var PARRIES_PER_TIER = 5;
@@ -121,7 +123,7 @@
     hitstop: 0, hitstopFx: 0, lastImpact: { x: 0, y: 0 },
     flashGold: 0, flashCrimson: 0, flashGreen: 0,
     shake: 0, wallPulse: 0, tierPulse: 0, ballPulse: 0, feintPulse: 0,
-    missT: 0, missKind: "", lastParryReal: -1e9,
+    missT: 0, missKind: "", lastParryReal: -1e9, postT: 0,
     lastGrade: "", lastPts: 0,
     runBeatBest: false, newBest: false,
     time: 0, lang: "en", muted: false, hintSeen: false,
@@ -313,6 +315,7 @@
     vel.x = dx / d * S.speed; vel.y = dy / d * S.speed;
     approachDur = d / S.speed;
     approachStart = S.time;
+    S.postT = 0;
     feint = null;
     if (S.mode === "playing" && S.streak >= FEINT_MIN_STREAK && Math.random() < FEINT_CHANCE) {
       feint = { at: approachDur * rand(0.42, 0.62), done: false };
@@ -320,11 +323,20 @@
   }
 
   /* signed time to impact: the remaining distance measured along the velocity direction,
-   * so it goes negative the moment the ball passes its target (late miss). */
+   * so it goes negative the moment the ball passes its target (the 0.05s post-impact grace). */
   function timeToImpact() {
+    if (S.postT > 0) return -S.postT;   // past impact: the ball is held on the wall for the short grace
     var dx = tgt.x - ball.x, dy = tgt.y - ball.y;
     var sp = Math.hypot(vel.x, vel.y) || 1;
     return (dx * vel.x + dy * vel.y) / (sp * sp);
+  }
+
+  /* which telegraph colour the signed tip reads as (post-impact grace counts as GOOD) */
+  function telePhase(tip) {
+    if (tip < 0) return "good";
+    if (tip <= PERFECT_W) return "perfect";
+    if (tip <= GOOD_W) return "good";
+    return "wait";
   }
 
   function placeOnWall(wall, along, A) {
@@ -605,9 +617,9 @@
     var now = performance.now();
     if (now - S.lastParryReal < COOLDOWN_MS) return;   // accidental double-tap guard
     var tip = timeToImpact();
-    if (tip <= PERFECT_W) parry("perfect");
-    else if (tip <= GOOD_W) parry("good");
-    else miss("early");
+    if (tip > GOOD_W) miss("early");
+    else if (tip >= 0 && tip <= PERFECT_W) parry("perfect");
+    else parry("good");   // GOOD window before impact, or the 0.05s post-impact grace
   }
 
   /* ================================================================ step */
@@ -634,9 +646,20 @@
     S.tierPulse = Math.max(0, S.tierPulse - dt * 2.6);
 
     if (S.mode === "playing") {
-      if (feint && !feint.done && S.time - approachStart >= feint.at) triggerFeint();
-      ball.x += vel.x * dt; ball.y += vel.y * dt;
-      if (timeToImpact() <= 0) { miss("late"); return; }
+      if (!(S.postT > 0) && feint && !feint.done && S.time - approachStart >= feint.at) triggerFeint();
+      if (S.postT > 0) {
+        /* ball kissed the wall: hold it there and let the 0.05s grace tick down */
+        S.postT += dt;
+        if (S.postT > POST_GRACE) { miss("late"); return; }
+      } else {
+        ball.x += vel.x * dt; ball.y += vel.y * dt;
+        var tipNow = timeToImpact();
+        if (tipNow <= 0) {
+          S.postT = Math.max(0.0001, -tipNow);
+          ball.x = tgt.x; ball.y = tgt.y;
+          if (S.postT > POST_GRACE) { miss("late"); return; }
+        }
+      }
       pushTrail();
     } else if (S.mode === "title") {
       ball.x += vel.x * dt; ball.y += vel.y * dt;
@@ -795,14 +818,14 @@
   function drawTelegraph(cx, cy, sc, ts) {
     if (S.mode !== "playing" && S.mode !== "title") return;
     var tip = timeToImpact();
-    if (!(tip >= 0) || tip > 0.5) return;
+    if (tip < -POST_GRACE || tip > 0.5) return;
     var fade = clamp((0.5 - tip) / 0.11, 0, 1);
     var tx = cx + tgt.x * sc, ty = cy + tgt.y * sc;
     var rb = BALL_R * sc;
     var rT = Math.max(15, rb * 2.1);
-    var phase = tip <= PERFECT_W ? "perfect" : (tip <= GOOD_W ? "good" : "wait");
+    var phase = telePhase(tip);
     var rgb = phase === "perfect" ? [255, 241, 189] : (phase === "good" ? COL.lime : TIERS[S.tier].rgb);
-    var pulse = 0.5 + 0.5 * Math.sin(ts * (phase === "perfect" ? 26 : 12));
+    var pulse = 0.5 + 0.5 * Math.sin(ts * (phase === "perfect" || tip < 0 ? 26 : 12));
 
     ctx.save();
     ctx.lineCap = "round";
@@ -824,8 +847,8 @@
     ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.arc(tx, ty, rT, 0, TAU); ctx.stroke();
 
-    /* closing ring converging onto the target ring (radius = rT at impact) */
-    var rC = rT + TELE_V * tip;
+    /* closing ring converging onto the target ring (radius = rT at impact, held there during the grace) */
+    var rC = rT + TELE_V * Math.max(0, tip);
     ctx.globalAlpha = fade * (phase === "wait" ? 0.7 : 1);
     ctx.lineWidth = phase === "perfect" ? 5 : (phase === "good" ? 3.6 : 2.6);
     ctx.shadowBlur = phase === "wait" ? 8 : 22 + 6 * pulse;
@@ -1174,7 +1197,9 @@
         ball: { x: ball.x, y: ball.y, r: BALL_R, speed: Math.hypot(vel.x, vel.y) },
         target: { x: tgt.x, y: tgt.y, wall: tgt.wall },
         tip: tip,
-        tele: { visible: tip >= 0 && tip <= 0.5, phase: tip <= PERFECT_W ? "perfect" : (tip <= GOOD_W ? "good" : "wait") },
+        postGrace: tip < 0,
+        windows: { perfect: PERFECT_W, good: GOOD_W, grace: POST_GRACE },
+        tele: { visible: tip >= -POST_GRACE && tip <= 0.5, phase: telePhase(tip) },
         feintActive: !!(feint && !feint.done), feintDone: !!(feint && feint.done),
         lang: S.lang, muted: S.muted, best: S.best, shareText: buildShareText(),
         W: W, H: H, CX: CX, CY: CY, SC: SC
@@ -1183,13 +1208,21 @@
     timeToImpact: timeToImpact,
     start: startRun,
     tap: onTap,
-    /* move the ball along its flight line so time-to-impact equals t seconds */
+    /* move the ball along its flight line so time-to-impact equals t seconds
+     * (t < 0: park it on the wall with |t| seconds of post-impact grace already elapsed) */
     setTimeToImpact: function (t) {
       if (S.mode !== "playing") return -1;
-      var dx = tgt.x - ball.x, dy = tgt.y - ball.y, d = Math.hypot(dx, dy) || 1e-6;
-      var ux = dx / d, uy = dy / d;
+      var tt = Number(t);
+      if (tt < 0) {
+        S.postT = clamp(-tt, 0.0001, POST_GRACE);
+        ball.x = tgt.x; ball.y = tgt.y;
+        ball.tr.length = 0;
+        return timeToImpact();
+      }
       var sp = Math.hypot(vel.x, vel.y) || 1;
-      var want = Math.max(0.001, Number(t) * sp);
+      var ux = vel.x / sp, uy = vel.y / sp;
+      var want = Math.max(0.001, tt * sp);
+      S.postT = 0;
       ball.x = clamp(tgt.x - ux * want, -(S.A - BALL_R), S.A - BALL_R);
       ball.y = clamp(tgt.y - uy * want, -(S.A - BALL_R), S.A - BALL_R);
       ball.tr.length = 0;

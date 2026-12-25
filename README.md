@@ -9,14 +9,14 @@
 3. **🧠 순간 기억 그리드** — 숫자 1→N이 잠깐 보였다가 사라지면 30초 안에 순서대로 탭. 라운드마다 4→12개로 증가. 라운드 100점 + 남은 시간 보너스.
 
 ## 단독 아케이드 게임 3종
-- **⚡ 셔링크 패리 / SHRINK PARRY** (`/parry/`): 벽이 좁아지는 네온 사각형 안을 공이 벽에서 벽으로 날아간다. **화면 아무 곳이나 탭**(또는 `Space`/`Enter`/클릭)으로 타이밍 패링 — 다가오는 링이 목표 링에 겹치는 순간이 판정 창(벽 하이라이트 + 링이 라임 → 화이트골드로 변함). **PERFECT**(≤0.075s, 120점×콤보): 70ms 히트스톱·금빛 충격파·메탈 검 소리·벽이 바깥으로 밀림(+0.05×170) / **GOOD**(≤0.155s, 45점×콤보): 라임 스파크·콤보 유지·벽이 살짝 조여듦 / **MISS**(너무 빠르거나 늦음, 150ms 더블탭 쿨다운): 붉은 섬광·저음 쿵·조각·**0.25초 즉시 재시작**(탭으로도 재시작). 5패리마다 속도 +8%(최대 ×2.4)·최소 방 크기 축소·무드 cyan→lime→gold→orange→crimson-white, 15연속부터 가끔 번쩍이며 가속하는 **페인트**(텔레그래프는 실시간 거리/속도로 항상 정직). `localStorage` 최고 점수·연속·PERFECT, 1탭 점수 복사, EN/KO 토글(기본 EN, 한국어 브라우저 KO), 음소거. 로그인 없음.
+- **⚡ 셔링크 패리 / SHRINK PARRY** (`/parry/`): 벽이 좁아지는 네온 사각형 안을 공이 벽에서 벽으로 날아간다. **화면 아무 곳이나 탭**(또는 `Space`/`Enter`/클릭)으로 타이밍 패링 — 다가오는 링이 목표 링에 겹치는 순간이 판정 창(벽 하이라이트 + 링이 라임 → 화이트골드로 변함). **PERFECT**(0~0.115s, 120점×콤보): 70ms 히트스톱·금빛 충격파·메탈 검 소리·벽이 바깥으로 밀림(+0.05×170) / **GOOD**(0~0.235s, 45점×콤보): 라임 스파크·콤보 유지·벽이 살짝 조여듦(임팩트 후 0.05s 유예 — 공이 벽에 닿은 직후 탭해도 GOOD, 그 뒤엔 MISS) / **MISS**(너무 빠르거나 임팩트 후 0.05s 넘게 늦음, 150ms 더블탭 쿨다운): 붉은 섬광·저음 쿵·조각·**0.25초 즉시 재시작**(탭으로도 재시작). 5패리마다 속도 +8%(시작 156 유닛/s = 첫 릴리스 195에서 −20%, 최대 ×2.4)·최소 방 크기 축소·무드 cyan→lime→gold→orange→crimson-white, 15연속부터 가끔 번쩍이며 가속하는 **페인트**(텔레그래프는 실시간 거리/속도로 항상 정직). `localStorage` 최고 점수·연속·PERFECT, 1탭 점수 복사, EN/KO 토글(기본 EN, 한국어 브라우저 KO), 음소거. 로그인 없음.
 - **🌀 링 탈출 5%** (`/ring/`, `gameit-03` “Every Bounce Makes It 5% Faster” 연동): 링 안의 공이 링에 튕길 때마다 **+5% 가속**(HUD `×speed`·mph·바운스, 44바운스 ×8.56 = 120 mph). 링을 드래그(비틀기)·좌/우 탭으로 돌려 작은 틈을 피하다가, 스테이지 목표 배율(스테이지 1 ×1.34 → 3바운스마다 +1, 44바운스부터는 분쇄)을 채우면 틈을 공 쪽으로 맞춰 탈출. 스테이지마다 빨라지고·틈이 작아지고·4스테이지부터 2겹, 8스테이지부터 3겹 링. 44번째 바운스에서 링 분쇄(×8.56, 24조각). EN/KO 1탭 토글(기본 EN, 한국어 브라우저는 KO), localStorage 최고 기록, 1탭 공유 문구. 로그인 없음.
 - **💥 분열 공 브레이커** (`/split/`, `gameit-02`): 공 1개가 벽에 부딪힐 때마다 2배(최대 2,048개), 번호 블록·코어 격파, 16초 타임어택. 스테이지별 점수·로컬 최고 기록·공유 문구.
 
 ## 단독 게임 QA
 ```bash
 # 로컬: wrangler pages dev public --port 8899 --ip 127.0.0.1 --kv PLAY_KV --binding AUTH_SECRET=local-qa-...
-python3 scripts/verify_parry.py --base http://127.0.0.1:8899/ --shots shots_parry   # 124 checks
+python3 scripts/verify_parry.py --base http://127.0.0.1:8899/ --shots shots_parry   # 130 checks
 python3 scripts/verify_parry.py --base https://yjun-play.pages.dev/ --live --mobile-shot downloads/shrink-parry-mobile.png --desktop-shot downloads/shrink-parry-desktop.png
 python3 scripts/verify_ring.py --base http://127.0.0.1:8899/ --shots shots_ring   # 95 checks
 python3 scripts/verify_ring.py --base https://yjun-play.pages.dev/ --live --mobile-shot downloads/ring-escape-mobile.png --desktop-shot downloads/ring-escape-desktop.png
@@ -28,7 +28,7 @@ python3 scripts/verify_ring.py --base https://yjun-play.pages.dev/ --live --mobi
 - **구독 1줄 알림**: `POST /api/subscribe {email,lang}` → KV `sub:<email>` 중복 방지.
 - **스폰서·광고 문의**: 모달 → `POST /api/sponsor-inquiry` → KV `sponsor:<id>` + `yjunclaude@gmail.com` mailto 폴백. 허위 스폰서·제휴 링크 없음.
 - **🔐 이메일·Google 로그인 + 기록 동기화(선택)**: 헤더 `로그인` → 이메일+비밀번호(PBKDF2-SHA256 10만 회) 회원가입/로그인 또는 **Google로 계속하기**(OAuth 2.0). 로그인하면 헤더에 아바타·닉네임 배지(데스크톱은 최고 합계 `🏆`)가 뜨고, 계정 모달에서 **닉네임·게임별 최고 기록·친구 도전 승/무/패 전적**을 `PLAY_KV` `user:<email>`에 동기화·복원합니다. 로그인 상태면 랭킹 등록 시 닉네임이 자동으로 채워지고, 랭킹 등록·게임 종료 시 최고 기록이 서버에서 `Math.max` 병합됩니다. 로그아웃해도 로컬 기록은 유지, 로그아웃 시 `pv` 증가로 기존 토큰 무효화.
-- **다국어 KO/EN/JA** (`assets/i18n.js` 단일 테이블 → 세 언어 키 수 항상 동일, 208키), **PWA** (`manifest.webmanifest`, `sw.js` 캐시 v14, 설치 배너), **SEO** (title/description/canonical/OG/Twitter/JSON-LD/robots/sitemap).
+- **다국어 KO/EN/JA** (`assets/i18n.js` 단일 테이블 → 세 언어 키 수 항상 동일, 208키), **PWA** (`manifest.webmanifest`, `sw.js` 캐시 v15, 설치 배너), **SEO** (title/description/canonical/OG/Twitter/JSON-LD/robots/sitemap).
 - 다크 네온 아케이드 톤, 모바일(390×844)·데스크톱(1280×900) 가로 오버플로 0·콘솔 에러 0.
 - **🔐 패스키 어드민 + VIP 초대 링크** (`/admin/`, `public/_lib/passkey-admin.js` 재사용 모듈): 아래 참고.
 
@@ -82,7 +82,7 @@ work/yjun-play/
 └─ scripts/
    ├─ make_assets.py        # 아이콘·OG 이미지 생성
    ├─ smoke.py              # 로컬 스모크 (콘솔·오버플로·다국어)
-   ├─ verify_parry.py       # /parry/ QA (정적·허브 카드·VIP·텔레그래프·PERFECT/GOOD/MISS·즉시 재시도·승급·벽 밀침·페인트·스크린샷, 124 checks)
+   ├─ verify_parry.py       # /parry/ QA (정적·허브 카드·VIP·텔레그래프·PERFECT/GOOD/MISS·즉시 재시도·후광 유예·승급·벽 밀침·페인트·스크린샷, 130 checks)
    ├─ verify_ring.py        # /ring/ QA (정적·허브 카드·물리·입력·스테이지 클리어/분쇄/리셋·스크린샷, 95 checks)
    ├─ verify.py             # Playwright 라이브 검증 + API 실동작 + 스크린샷
    ├─ test_admin.mjs        # 패스키 어드민 + VIP 오프라인 통합 테스트 (84 checks)

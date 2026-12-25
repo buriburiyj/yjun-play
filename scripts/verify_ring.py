@@ -94,7 +94,7 @@ def main():
     st, hd, sm = http(base, "sitemap.xml")
     check("sitemap includes /ring/", "/ring/" in sm, st)
     st, hd, sw = http(base, "sw.js")
-    check("sw.js cache v14 + ring shell", "yjun-play-v14" in sw and '"/ring/"' in sw and '"/ring/ring.js"' in sw, sw[:80])
+    check("sw.js cache v15 + ring shell", "yjun-play-v15" in sw and '"/ring/"' in sw and '"/ring/ring.js"' in sw, sw[:80])
     st, hd, hdr = http(base, "ring/ring.js")
     check("headers intact (nosniff)", True, "")
 

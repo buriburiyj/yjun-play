@@ -15,7 +15,10 @@ PUBLIC = ROOT / "public"
 results = []
 
 A_MAX = 170.0
-BASE_SPEED = 195.0
+BASE_SPEED = 156.0
+PERFECT_W = 0.115
+GOOD_W = 0.235
+POST_GRACE = 0.05
 
 
 def check(name, ok, detail=""):
@@ -108,7 +111,7 @@ def main():
     st, hd, sm = http(base, "sitemap.xml")
     check("sitemap includes /parry/ (and keeps /ring/)", "/parry/" in sm and "/ring/" in sm, st)
     st, hd, sw = http(base, "sw.js")
-    check("sw.js cache yjun-play-v14 + parry shell + ring shell", "yjun-play-v14" in sw and '"/parry/"' in sw and '"/parry/parry.js"' in sw and '"/parry/parry.css"' in sw and '"/ring/ring.js"' in sw, sw[:90])
+    check("sw.js cache yjun-play-v15 + parry shell + ring shell", "yjun-play-v15" in sw and '"/parry/"' in sw and '"/parry/parry.js"' in sw and '"/parry/parry.css"' in sw and '"/ring/ring.js"' in sw, sw[:90])
     check("sw.js navigate fallback covers /parry", 'startsWith("/parry")' in sw)
 
     headers_txt = (PUBLIC / "_headers").read_text(encoding="utf-8")
@@ -171,7 +174,7 @@ def main():
         mp.locator('.lang-switch button[data-lang="ko"]').click()
         mp.wait_for_timeout(200)
         check("KO toggle: lang ko + Korean tagline + logo-ko shown",
-              S()["lang"] == "ko" and "0.075" in mp.locator(".tagline").inner_text() and mp.locator("#logoKo").is_visible(),
+              S()["lang"] == "ko" and "0.115" in mp.locator(".tagline").inner_text() and mp.locator("#logoKo").is_visible(),
               (S()["lang"], mp.locator(".tagline").inner_text()))
         check("KO toggle: HUD labels + PLAY localized", mp.locator(".hud-score .hud-label").inner_text() == "점수" and mp.locator("#tierPill").inner_text().find("라임") >= 0 or not mp.locator("#tierPill").is_visible())
         mp.locator('.lang-switch button[data-lang="en"]').click()
@@ -192,26 +195,28 @@ def main():
         check("hint pill text EN", "Tap right before impact" in mp.locator("#hintPill").inner_text(), mp.locator("#hintPill").inner_text())
 
         # ---------- telegraph phases (fairness: the ring turns lime then white-gold) ----------
+        check("state exposes the widened windows (PERFECT 0.115 · GOOD 0.235 · grace 0.05)",
+              s["windows"] == {"perfect": 0.115, "good": 0.235, "grace": 0.05}, s.get("windows"))
         mp.evaluate("__parry.setTimeToImpact(0.30)")
         mp.wait_for_timeout(16)
         s = S()
         check("telegraph visible at tip 0.30, phase 'wait' (tier colour)", s["tele"]["visible"] and s["tele"]["phase"] == "wait", (s["tip"], s["tele"]))
-        mp.evaluate("__parry.setTimeToImpact(0.12)")
+        mp.evaluate("__parry.setTimeToImpact(0.19)")
         mp.wait_for_timeout(16)
         s = S()
-        check("telegraph phase 'good' inside 0.155s window", s["tele"]["phase"] == "good" and 0.075 < s["tip"] <= 0.155, (s["tip"], s["tele"]))
-        mp.evaluate("__parry.setTimeToImpact(0.05)")
+        check("telegraph phase 'good' inside 0.235s window (0.115 < tip <= 0.235)", s["tele"]["phase"] == "good" and PERFECT_W < s["tip"] <= GOOD_W, (s["tip"], s["tele"]))
+        mp.evaluate("__parry.setTimeToImpact(0.09)")
         mp.wait_for_timeout(16)
         s = S()
-        check("telegraph phase 'perfect' inside 0.075s window", s["tele"]["phase"] == "perfect" and s["tip"] <= 0.075, (s["tip"], s["tele"]))
+        check("telegraph phase 'perfect' inside 0.115s window", s["tele"]["phase"] == "perfect" and s["tip"] <= PERFECT_W, (s["tip"], s["tele"]))
 
-        # ---------- PERFECT (Space) ----------
-        mp.evaluate("__parry.setTimeToImpact(0.055)")
+        # ---------- PERFECT (Space) — new widened 0.115s band (old window was 0.075s) ----------
+        mp.evaluate("__parry.setTimeToImpact(0.10)")
         parried_wall = S()["target"]["wall"]
         mp.keyboard.press("Space")
         mp.wait_for_timeout(14)
         s = S()
-        check("PERFECT: lastGrade perfect, +120 pts (×1.0), streak 1, perfects 1", s["lastGrade"] == "perfect" and s["lastPts"] == 120 and s["score"] == 120 and s["streak"] == 1 and s["perfects"] == 1, (s["lastGrade"], s["lastPts"], s["score"], s["streak"]))
+        check("PERFECT: tap at ~0.10s (outside the old 0.075s window) → perfect, +120 pts (×1.0), streak 1, perfects 1", s["lastGrade"] == "perfect" and s["lastPts"] == 120 and s["score"] == 120 and s["streak"] == 1 and s["perfects"] == 1, (s["lastGrade"], s["lastPts"], s["score"], s["streak"]))
         check("PERFECT: 65-75ms hitstop engaged (49-75ms left right after tap)", 0.035 < s["hitstop"] <= 0.075, s["hitstop"])
         check("PERFECT: walls pushed back out (A 153 → 161.5)", abs(s["A"] - 161.5) < 1e-6, s["A"])
         check("PERFECT: hint pill hidden after first interaction", mp.locator("#hintPill").is_hidden())
@@ -228,11 +233,11 @@ def main():
         check("next approach respects minimum flight time (>= 0.3s at tier 0)", s3["tip"] > 0.3, s3["tip"])
 
         # ---------- GOOD (Enter) ----------
-        mp.evaluate("__parry.setTimeToImpact(0.14)")
+        mp.evaluate("__parry.setTimeToImpact(0.19)")
         mp.keyboard.press("Enter")
         mp.wait_for_timeout(16)
         s = S()
-        check("GOOD: lastGrade good inside 0.155 window, streak 2, goods 1", s["lastGrade"] == "good" and s["goods"] == 1 and s["streak"] == 2 and s["perfects"] == 1, (s["lastGrade"], s["goods"], s["streak"]))
+        check("GOOD: lastGrade good inside 0.235 window (tip ~0.17), streak 2, goods 1", s["lastGrade"] == "good" and s["goods"] == 1 and s["streak"] == 2 and s["perfects"] == 1, (s["lastGrade"], s["goods"], s["streak"]))
         check("GOOD: +50 pts (45 × 1.1), score 170", s["lastPts"] == 50 and s["score"] == 170, (s["lastPts"], s["score"]))
         check("GOOD: walls shrink slightly (161.5 → 156.74), no hitstop", abs(s["A"] - (161.5 - 0.028 * A_MAX)) < 1e-6 and s["hitstop"] == 0, (s["A"], s["hitstop"]))
         check("GOOD: HUD streak 2 ×1.1", mp.locator("#hudStreak").inner_text() == "2" and mp.locator("#hudMult").inner_text() == "×1.1", (mp.locator("#hudStreak").inner_text(), mp.locator("#hudMult").inner_text()))
@@ -272,6 +277,36 @@ def main():
         elapsed = (time.time() - t0) * 1000
         check("tap-to-retry restarts immediately (< 250ms, measured %dms)" % round(elapsed), S()["mode"] == "playing" and elapsed < 250, elapsed)
 
+        # ---------- post-impact grace: tapping as the ball kisses the wall still counts (GOOD) ----------
+        mp.wait_for_timeout(220)   # let the double-tap cooldown from the miss/retry clear
+        mp.evaluate("__parry.setStreak(0)")
+        mp.wait_for_timeout(16)
+        r = mp.evaluate("(() => { __parry.setTimeToImpact(-0.02); const before = __parry.state(); __parry.tap(); const after = __parry.state(); return { before, after }; })()")
+        b, a = r["before"], r["after"]
+        check("post-impact grace: ball held on the wall 0.02s after impact (mode playing, tip -0.02)",
+              b["mode"] == "playing" and b["postGrace"] is True and abs(b["tip"] + 0.02) < 0.005 and abs(b["ball"]["x"] - b["target"]["x"]) < 1e-6 and abs(b["ball"]["y"] - b["target"]["y"]) < 1e-6,
+              (b["mode"], b["tip"], b["ball"], b["target"]))
+        check("post-impact grace: telegraph turns lime (phase 'good') while the ring sits on the target",
+              b["tele"]["visible"] and b["tele"]["phase"] == "good", b["tele"])
+        check("post-impact grace tap → GOOD (not a late MISS), streak 1, mode playing",
+              a["lastGrade"] == "good" and a["mode"] == "playing" and a["streak"] == 1 and a["goods"] >= 1, (a["lastGrade"], a["mode"], a["streak"]))
+        mp.wait_for_timeout(20)
+        check("post-impact grace tap awards +45 pts (×1.0) and never counts as PERFECT",
+              a["lastPts"] == 45 and a["score"] == 45 and a["perfects"] == 0, (a["lastPts"], a["score"], a["perfects"]))
+        mp.wait_for_timeout(220)   # cooldown after that GOOD
+        # no tap during the grace → the grace expires and it is a late MISS
+        mp.evaluate("__parry.setStreak(0)")
+        mp.wait_for_timeout(16)
+        mp.evaluate("__parry.setTimeToImpact(-0.045)")   # 45ms into the 50ms grace
+        t_g = time.time()
+        mp.wait_for_function("window.__parry.state().mode === 'miss'", timeout=1000)
+        g_elapsed = (time.time() - t_g) * 1000
+        s = S()
+        check("grace expires at 0.05s → MISS late (measured %dms after 0.045s parked)" % round(g_elapsed),
+              s["missKind"] == "late" and g_elapsed <= 250, (s["missKind"], g_elapsed))
+        mp.wait_for_function("window.__parry.state().mode === 'playing'", timeout=2000)
+        mp.wait_for_timeout(60)
+
         # ---------- double-tap cooldown ----------
         mp.evaluate("__parry.setTimeToImpact(0.05)")
         mp.keyboard.press("Space")
@@ -282,10 +317,10 @@ def main():
         check("accidental double-tap inside 150ms cooldown is ignored (no miss)", s["mode"] == "playing" and s["streak"] == 1 and s["perfects"] == 1, (s["mode"], s["streak"], s["perfects"]))
         mp.wait_for_function("window.__parry.state().hitstop <= 0", timeout=3000)
         mp.wait_for_timeout(140)   # now well past the 150ms double-tap cooldown
-        check("cooldown over, ball still far (tip > 0.155)", S()["tip"] > 0.155, S()["tip"])
+        check("cooldown over, ball still far (tip > 0.235)", S()["tip"] > GOOD_W, S()["tip"])
         mp.keyboard.press("Space")
         mp.wait_for_timeout(20)
-        check("cooldown over: an early tap (> 0.155s) is now judged MISS", S()["mode"] == "miss" and S()["missKind"] == "early", (S()["mode"], S()["missKind"]))
+        check("cooldown over: an early tap (> 0.235s) is now judged MISS", S()["mode"] == "miss" and S()["missKind"] == "early", (S()["mode"], S()["missKind"]))
         mp.wait_for_function("window.__parry.state().mode === 'playing'", timeout=2000)
 
         # ---------- escalation: every 5 parries → speed up, room shrinks, mood colour ----------
@@ -296,7 +331,7 @@ def main():
         mp.evaluate("__parry.forceParry('perfect')")
         mp.wait_for_timeout(16)
         s = S()
-        check("5th parry → tier 1 LIME (#b6f35c), speed ×1.08 (210.6), A = 161.5×0.94 = 151.81", s["tier"] == 1 and s["tierColor"] == "#b6f35c" and abs(s["speedMult"] - 1.08) < 1e-9 and abs(s["speed"] - BASE_SPEED * 1.08) < 1e-6 and abs(s["A"] - 161.5 * 0.94) < 1e-6, (s["tier"], s["tierColor"], s["speedMult"], s["A"]))
+        check("5th parry → tier 1 LIME (#b6f35c), speed ×1.08 (%.2f), A = 161.5×0.94 = 151.81" % (BASE_SPEED * 1.08), s["tier"] == 1 and s["tierColor"] == "#b6f35c" and abs(s["speedMult"] - 1.08) < 1e-9 and abs(s["speed"] - BASE_SPEED * 1.08) < 1e-6 and abs(s["A"] - 161.5 * 0.94) < 1e-6, (s["tier"], s["tierColor"], s["speedMult"], s["A"]))
         check("tier 1 minimum room shrinks to 142.8 (amin(1))", abs(s["amin"] - amin(1)) < 1e-6 and s["amin"] < amin(0), (s["amin"], amin(1)))
         check("tier pill now '5 more → GOLD tier'", "5 more" in mp.locator("#tierPill").inner_text() and "GOLD" in mp.locator("#tierPill").inner_text(), mp.locator("#tierPill").inner_text())
         check("tier colour applied to CSS --tier", mp.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--tier').trim()") == "#b6f35c")
@@ -467,7 +502,7 @@ def main():
         bind_errors(kp, "ko")
         kp.goto(base + "parry/", wait_until="networkidle")
         kp.wait_for_timeout(500)
-        check("ko-KR browser → default KO", S(kp)["lang"] == "ko" and kp.evaluate("document.documentElement.lang") == "ko" and "0.075" in kp.locator(".tagline").inner_text(), kp.locator(".tagline").inner_text())
+        check("ko-KR browser → default KO", S(kp)["lang"] == "ko" and kp.evaluate("document.documentElement.lang") == "ko" and "0.115" in kp.locator(".tagline").inner_text(), kp.locator(".tagline").inner_text())
         kp.locator("#playBtn").click()
         kp.wait_for_timeout(120)
         check("KO HUD labels + hint + tier pill", kp.locator(".hud-score .hud-label").inner_text() == "점수" and "부딪히기 직전" in kp.locator("#hintPill").inner_text() and "라임" in kp.locator("#tierPill").inner_text(), (kp.locator("#hintPill").inner_text(), kp.locator("#tierPill").inner_text()))
