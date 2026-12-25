@@ -990,7 +990,7 @@
     canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     CX = W / 2; CY = H / 2;
-    SC = Math.min(W, H) * 0.5 * 0.94 / WORLD_R;
+    SC = Math.min(W, H) * 0.5 * 0.90 / WORLD_R;
     buildBg();
   }
   function onResize() {

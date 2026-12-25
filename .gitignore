@@ -1,9 +1,10 @@
-.wrangler/
-shots_local/
-__pycache__/
-*.pyc
 
+*.pyc
 .dev.vars
-shots_live_check/
+.wrangler/
+__pycache__/
 shots_admin/
+shots_live_check/
+shots_live_ring/
+shots_local/
 shots_ring/

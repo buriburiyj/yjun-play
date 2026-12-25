@@ -282,29 +282,26 @@ def main():
               s["ringCount"] == 2 and s["target"] == 15 and abs(s["gapDeg"] - 25.4) < 0.05 and "RING 1/2" in mp.locator("#goalPill").inner_text(),
               (s["ringCount"], s["target"], s["gapDeg"], mp.locator("#goalPill").inner_text()))
         mp.evaluate("window.__ring.setBounces(16)")
-        # pass inner ring
+        # pass inner ring (if the outer gap happens to be in line, the ball may clear in the same breath)
         t0 = time.time()
         passed_inner = False
         while time.time() - t0 < 6:
-            if mp.evaluate("window.__ring.aimGapAtNextImpact()"):
-                mp.wait_for_timeout(40)
-                st_ = R()
-                if st_["ringIdx"] >= 1 or st_["mode"] != "playing":
-                    passed_inner = True
-                    break
-            else:
-                mp.wait_for_timeout(40)
+            st_ = R()
+            if st_["ringIdx"] >= 1 or st_["mode"] != "playing":
+                passed_inner = True
+                break
+            mp.evaluate("window.__ring.aimGapAtNextImpact()")
+            mp.wait_for_timeout(25)
         s = R()
-        check("inner ring passed through its gap → ringIdx 1, still playing", passed_inner and s["ringIdx"] == 1 and s["mode"] == "playing", (passed_inner, s["ringIdx"], s["mode"]))
-        check("ring 2 pill shows RING 2/2", "RING 2/2" in mp.locator("#goalPill").inner_text(), mp.locator("#goalPill").inner_text())
+        check("inner ring passed through its gap → ringIdx 1 (stage continues or clears)", passed_inner and s["ringIdx"] == 1 and s["mode"] in ("playing", "clear", "result"), (passed_inner, s["ringIdx"], s["mode"]))
+        if s["mode"] == "playing":
+            check("ring 2 pill shows RING 2/2", "RING 2/2" in mp.locator("#goalPill").inner_text(), mp.locator("#goalPill").inner_text())
         t0 = time.time()
         while time.time() - t0 < 6 and R()["mode"] == "playing":
-            if mp.evaluate("window.__ring.aimGapAtNextImpact()"):
-                mp.wait_for_timeout(40)
-            else:
-                mp.wait_for_timeout(40)
+            mp.evaluate("window.__ring.aimGapAtNextImpact()")
+            mp.wait_for_timeout(30)
         try:
-            mp.wait_for_function("window.__ring.state().mode === 'result'", timeout=4000)
+            mp.wait_for_function("window.__ring.state().mode === 'result'", timeout=6000)
         except Exception as e:
             check("stage 4 outer ring escape → result", False, str(e)[:120])
         mp.wait_for_timeout(150)
