@@ -1,10 +1,15 @@
-/* 스와이프 브릭 브레이커 — 클래식 기본판 (Monthly23 정통 규칙)
+/* 스와이프 브릭 브레이커 — 클래식 기본판 (Monthly23 정통 규칙) + 무료 SPEED·POWER 업그레이드
  *
  *  - 6열 × 8줄 (+ 위쪽 1줄 헤드룸 = 화면에 9줄) 매트 회색 필드
  *  - 새 줄의 벽돌 HP = 그 턴의 현재점수 (턴 1 → 1, 턴 2 → 2, …)
  *  - 초록 ◎ 를 맞히면 → 초록 점이 바닥으로 떨어져 대기 → 턴 종료 때 발사 위치로 모여 공 +1
  *  - 발사한 공 중 맨 먼저 바닥에 닿은 공이 다음 턴 발사 위치(firstLandX), 나머지는 그리로 미끄러져 모임
  *  - 공이 모두 돌아오면 점수 +1 → 줄 내림 → 새 윗줄(HP=점수) → 바닥 줄에 벽돌이 있으면 GAME OVER
+ *  - 광고 없는 무료 토글 (localStorage에 저장, 턴·재시작·새로고침 넘어 유지):
+ *      SPEED 1× / 2× / 3×  … 공 속도 + 발사 간격 + 시뮬레이션을 함께 가속 (240Hz 서브스텝 → 3×에서도 터널링 없음)
+ *      POWER 공×2          … 한 대에 2뎀 (벽돌 HP -2, 0 아래로는 안 내려감), 공 색이 주황 #ff7043
+ *  - 타격감: 각진 벽돌(모서리 2.5px, 벽돌 사이 4px), 70ms 히트 플래시 + 0.94 스케일 펀치,
+ *            부서질 때 6~8개 사각 조각 파편(260ms), Web Audio 틱/팝/크런치 (🔊/🔇)
  */
 (function () {
   'use strict';
@@ -19,13 +24,20 @@
   var MAX_ANG = 170 * DEG;
   var FONT = '-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   var BLUE = '#5aa9ff';
+  var POWER_BALL = '#ff7043';
   var GREEN = '#86f9b0';
   var GREEN_DOT = '#7dffab';
   var FIELD_BG = '#808080';
-  var NUM_INK = '#55555a';
+  var NUM_INK = '#3f3f44';
+  var BRICK_R = 2.5;       // crisp sharp tile corner radius (was a puffy pill)
+  var GAP = 2;             // 2px inset each side → 4px tight gap between neighbouring bricks
+  var FLASH_MS = 70;       // crisp white/cream hit flash
+  var PUNCH_MS = 120;      // scale punch 1.0 → 0.94 → 1.0
+  var SHARD_MS = 260;      // break shard lifetime
 
   function $(id) { return document.getElementById(id); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
 
   var field = $('field');
   var canvas = $('game');
@@ -34,6 +46,8 @@
   var hudScore = $('scoreNow');
   var restartBtn = $('restartBtn');
   var speedBtn = $('speedBtn');
+  var powerBtn = $('powerBtn');
+  var muteBtn = $('muteBtn');
   var flyCtl = $('flyCtl');
   var recallBtn = $('recallBtn');
   var ffBtn = $('ffBtn');
@@ -44,7 +58,7 @@
 
   // ------------------------------------------------------------------ geometry (CSS px)
   var W = 390, H = 389, cellW = 65, cellH = 43.2, DPR = 1;
-  var R = 6.5, GAP = 1.2, itemR = 14, dotR = 8;
+  var R = 6.5, itemR = 14, dotR = 8;
   var gridTop = 43.2, floorY = 389, Ly = 382.5;
 
   function layout() {
@@ -58,7 +72,7 @@
     gridTop = cellH;
     floorY = H;
     R = Math.max(5, Math.min(8, W * 0.0167));
-    GAP = Math.max(1, cellW * 0.019);
+    GAP = 2;
     itemR = cellH * 0.33;
     dotR = R * 1.23;
     Ly = floorY - R;
@@ -80,8 +94,10 @@
   // rows[r][c] : 0 = empty, -1 = green +1 ball item, >0 = brick HP
   // store.run : snapshot persisted in localStorage (only between turns)
   var run = null;
-  var store = { best: 0, run: null };
-  var FF = 1;
+  var store = { best: 0, run: null, speed: 1, power: false, muted: false };
+  var SPEED = 1;              // 1× / 2× / 3× (free, persisted)
+  var POWER = false;          // 2 damage per hit, orange balls (free, persisted)
+  var MUTED = false;          // sound off (persisted)
   var pointerId = null;
   var lastTs = 0;
 
@@ -142,7 +158,11 @@
       firstLandX: null,
       gathered: 0,
       slide: 0,               // 1 → 0 row-drop animation
-      gatherT: 0
+      gatherT: 0,
+      hits: [],               // { r, c, dmg, before, after } — brick hits of this volley
+      streak: 0,              // consecutive brick hits in this volley → tick pitch climbs
+      substeps: 0,            // physics substeps in the last frame
+      subPx: 0                // largest single-substep travel (px) this volley → no-tunneling proof
     };
     if (saved) {
       r.score = saved.score;
@@ -172,6 +192,9 @@
       var o = JSON.parse(raw);
       if (!o || typeof o !== 'object') return;
       store.best = Math.max(0, Math.round(Number(o.best) || 0));
+      store.speed = (o.speed === 2 || o.speed === 3) ? o.speed : 1;
+      store.power = o.power === true;
+      store.muted = o.muted === true;
       var r = o.run;
       if (r && typeof r.score === 'number' && r.score >= 1 && Array.isArray(r.rows) && r.rows.length === ROWS) {
         var rows = [];
@@ -211,12 +234,24 @@
 
   function updateUi() {
     flyCtl.hidden = run.phase !== 'firing';
-    speedBtn.textContent = FF + '×';
-    ffBtn.textContent = FF + '×';
+    speedBtn.textContent = SPEED + '×';
+    ffBtn.textContent = SPEED + '×';
+    speedBtn.setAttribute('aria-label', '속도 ' + SPEED + '배속 (누르면 다음 배속)');
+    ffBtn.setAttribute('aria-label', '속도 ' + SPEED + '배속 (누르면 다음 배속)');
+    powerBtn.textContent = POWER ? '공×2' : 'PWR';
+    powerBtn.classList.toggle('on', POWER);
+    powerBtn.setAttribute('aria-pressed', POWER ? 'true' : 'false');
+    powerBtn.setAttribute('aria-label', POWER ? '파워 켜짐 — 한 대에 2뎀' : '파워 꺼짐 — 누르면 2뎀');
+    muteBtn.textContent = MUTED ? '🔇' : '🔊';
+    muteBtn.classList.toggle('on', MUTED);
+    muteBtn.setAttribute('aria-pressed', MUTED ? 'true' : 'false');
+    muteBtn.setAttribute('aria-label', MUTED ? '소리 켜기' : '소리 끄기');
   }
 
   function startNew() {
     run = makeRun(null);
+    flashes.length = 0;
+    shards.length = 0;
     store.run = snapshotRun();
     saveStore();
     overlay.hidden = true;
@@ -249,6 +284,130 @@
     run.aim = null;
   }
 
+  // ------------------------------------------------------------------ sound (Web Audio · only after a user gesture)
+  var AC = null, master = null, noiseBuf = null;
+  var lastTick = 0, lastPop = 0, lastBreak = 0;
+
+  function audio() {
+    if (MUTED) return null;
+    try {
+      if (!AC) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        AC = new Ctx();
+        master = AC.createGain();
+        master.gain.value = 0.32;
+        master.connect(AC.destination);
+        var len = Math.floor(AC.sampleRate * 0.08);
+        noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+      }
+      if (AC.state === 'suspended') { try { AC.resume(); } catch (e2) {} }
+      return AC;
+    } catch (e) { return null; }
+  }
+
+  function sfx(kind, step) {
+    if (MUTED) return;
+    try {
+      var ac = audio(); if (!ac) return;
+      var t = ac.currentTime;
+      if (kind === 'hit') {
+        // light dry wooden / marimba tick — pitch climbs slightly with the hit streak
+        if (t - lastTick < 0.015) return;
+        lastTick = t;
+        var f = 523.25 * Math.pow(2, Math.min(step || 0, 14) / 24);
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.055);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.5, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.09);
+      } else if (kind === 'break') {
+        // tiny crunch — short band-passed noise burst + low thump
+        if (t - lastBreak < 0.02) return;
+        lastBreak = t;
+        if (noiseBuf) {
+          var src = ac.createBufferSource(); src.buffer = noiseBuf;
+          var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.9;
+          var ng = ac.createGain(); ng.gain.value = 0.42;
+          src.connect(bp); bp.connect(ng); ng.connect(master);
+          src.start(t);
+        }
+        var o2 = ac.createOscillator(), g2 = ac.createGain();
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(210, t);
+        o2.frequency.exponentialRampToValueAtTime(118, t + 0.06);
+        g2.gain.setValueAtTime(0.36, t);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+        o2.connect(g2); g2.connect(master);
+        o2.start(t); o2.stop(t + 0.085);
+      } else if (kind === 'pop') {
+        // soft pop on green ◎ pickup
+        if (t - lastPop < 0.04) return;
+        lastPop = t;
+        var o3 = ac.createOscillator(), g3 = ac.createGain();
+        o3.type = 'sine';
+        o3.frequency.setValueAtTime(440, t);
+        o3.frequency.exponentialRampToValueAtTime(880, t + 0.07);
+        g3.gain.setValueAtTime(0.0001, t);
+        g3.gain.exponentialRampToValueAtTime(0.35, t + 0.006);
+        g3.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+        o3.connect(g3); g3.connect(master);
+        o3.start(t); o3.stop(t + 0.13);
+      }
+    } catch (e) {}
+  }
+
+  // ------------------------------------------------------------------ impact FX (wall-clock, independent of SPEED)
+  var flashes = [];   // { r, c, t0 } — hit flash + scale punch on a surviving brick
+  var shards = [];    // { x, y, vx, vy, s, color, life, max, rot, vr } — flat square break burst
+
+  function spawnFlash(r, c) {
+    flashes.push({ r: r, c: c, t0: nowMs() });
+    if (flashes.length > 48) flashes.shift();
+  }
+
+  function spawnShards(r, c, color) {
+    var cx = c * cellW + cellW / 2;
+    var cy = gridTop + r * cellH + cellH / 2;
+    var n = 6 + Math.floor(Math.random() * 3); // 6–8 tiny flat squares in the brick's exact colour
+    for (var i = 0; i < n; i++) {
+      var ang = (i / n) * Math.PI * 2 + Math.random() * 0.7;
+      var sp = 70 + Math.random() * 150;
+      var max = SHARD_MS / 1000 * (0.8 + Math.random() * 0.2);
+      shards.push({
+        x: cx + (Math.random() - 0.5) * cellW * 0.5,
+        y: cy + (Math.random() - 0.5) * cellH * 0.4,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 50,
+        s: 3.5 + Math.random() * 4,
+        color: color,
+        life: max, max: max,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 16
+      });
+    }
+    if (shards.length > 240) shards.splice(0, shards.length - 240);
+    return n;
+  }
+
+  function updateFx(dt) {
+    for (var i = shards.length - 1; i >= 0; i--) {
+      var p = shards[i];
+      p.life -= dt;
+      if (p.life <= 0) { shards.splice(i, 1); continue; }
+      p.vy += 980 * dt;   // light gravity
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+    }
+  }
+
   // ------------------------------------------------------------------ firing
   function interval() {
     // seconds between balls leaving the launcher: shrinks as the volley grows
@@ -274,6 +433,11 @@
     run.speed = W * 1.3;
     run.aim = null;
     run.aiming = false;
+    run.hits.length = 0;
+    run.streak = 0;
+    run.substeps = 0;
+    run.subPx = 0;
+    flashes.length = 0;
     spawnBall();
     run.queue = Math.max(0, run.balls - 1);
     updateUi();
@@ -302,6 +466,7 @@
       landed: false,
       fromX: 0
     });
+    sfx('pop');
   }
 
   function allDropsLanded() {
@@ -368,8 +533,22 @@
       var key = hit.r * COLS + hit.c;
       if (!touched[key]) {
         touched[key] = 1;
-        var hp = run.rows[hit.r][hit.c] - 1;
-        run.rows[hit.r][hit.c] = hp > 0 ? hp : 0;
+        var before = run.rows[hit.r][hit.c];
+        var dmg = POWER ? 2 : 1;   // POWER = 2 damage per hit, 100% free
+        var after = before - dmg;
+        if (after < 0) after = 0;
+        run.rows[hit.r][hit.c] = after;
+        var burst = 0;
+        if (after > 0) {
+          spawnFlash(hit.r, hit.c);
+          sfx('hit', run.streak);
+        } else {
+          burst = spawnShards(hit.r, hit.c, brickColor(before));
+          sfx('break');
+        }
+        run.hits.push({ r: hit.r, c: hit.c, dmg: dmg, before: before, after: after, shards: burst });
+        if (run.hits.length > 64) run.hits.shift();
+        run.streak += 1;
       }
     }
   }
@@ -430,6 +609,8 @@
     for (var r = ROWS - 1; r >= 1; r--) run.rows[r] = run.rows[r - 1];
     run.rows[0] = makeRow(run.score);
     run.slide = 1;
+    run.streak = 0;
+    flashes.length = 0;
     updateHud();
     if (rowHasBrick(run.rows[ROWS - 1])) { gameOver(); return; }
     run.phase = 'aim';
@@ -540,10 +721,25 @@
     ctx.closePath();
   }
 
-  function drawBrick(x, y, hp) {
+  function drawBrick(x, y, hp, flash, punch) {
     var bx = x + GAP, by = y + GAP, bw = cellW - 2 * GAP, bh = cellH - 2 * GAP;
+    ctx.save();
+    if (punch < 1) {
+      var cx = bx + bw / 2, cy = by + bh / 2;
+      ctx.translate(cx, cy); ctx.scale(punch, punch); ctx.translate(-cx, -cy);
+    }
     ctx.fillStyle = brickColor(hp);
-    roundRectPath(bx, by, bw, bh, Math.min(6, bh * 0.14));
+    roundRectPath(bx, by, bw, bh, BRICK_R);
+    ctx.fill();
+    if (flash > 0) {
+      // bright crisp white/cream hit flash (~70ms)
+      ctx.fillStyle = 'rgba(255, 246, 232, ' + (0.92 * flash).toFixed(3) + ')';
+      roundRectPath(bx, by, bw, bh, BRICK_R);
+      ctx.fill();
+    }
+    // crisp inner bottom shade — tactile, still 100% flat matte
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+    roundRectPath(bx + 1.5, by + bh - 3.6, bw - 3, 2.2, 1);
     ctx.fill();
     var txt = String(hp);
     var fs = Math.max(10, bh * 0.62);
@@ -558,6 +754,7 @@
     }
     ctx.fillStyle = NUM_INK;
     ctx.fillText(txt, bx + bw / 2, by + bh / 2 + fs * 0.04);
+    ctx.restore();
   }
 
   function drawGreenItem(cx, cy) {
@@ -573,10 +770,12 @@
     ctx.fill();
   }
 
+  function ballColor() { return POWER ? POWER_BALL : BLUE; }
+
   function drawBall(x, y) {
     ctx.beginPath();
     ctx.arc(x, y, R, 0, Math.PI * 2);
-    ctx.fillStyle = BLUE;
+    ctx.fillStyle = ballColor();
     ctx.fill();
   }
 
@@ -607,6 +806,16 @@
     ctx.fillRect(0, 0, W, H);
 
     var yOff = -run.slide * cellH;
+    var fxNow = nowMs();
+
+    // active hit flashes → map cellKey → age (ms)
+    var flashMap = {};
+    for (var fi = flashes.length - 1; fi >= 0; fi--) {
+      var f = flashes[fi];
+      var age = fxNow - f.t0;
+      if (age >= PUNCH_MS) { flashes.splice(fi, 1); continue; }
+      flashMap[f.r * COLS + f.c] = age;
+    }
 
     // bricks + green items
     for (var r = 0; r < ROWS; r++) {
@@ -615,8 +824,14 @@
         var cell = row[c];
         if (!cell) continue;
         var x = c * cellW, y = gridTop + r * cellH + yOff;
-        if (cell === -1) drawGreenItem(x + cellW / 2, y + cellH / 2);
-        else drawBrick(x, y, cell);
+        if (cell === -1) { drawGreenItem(x + cellW / 2, y + cellH / 2); continue; }
+        var fa = flashMap[r * COLS + c];
+        var fFade = 0, punch = 1;
+        if (fa !== undefined) {
+          fFade = fa < FLASH_MS ? 1 - fa / FLASH_MS : 0;
+          punch = 1 - 0.06 * Math.sin(clamp(fa / PUNCH_MS, 0, 1) * Math.PI); // 1.0 → 0.94 → 1.0
+        }
+        drawBrick(x, y, cell, fFade, punch);
       }
     }
 
@@ -655,6 +870,19 @@
       if (run.gathered > 0) drawPile(gx, run.gathered);
     }
 
+    // break shards — tiny flat squares in the brick's exact colour
+    for (var si = 0; si < shards.length; si++) {
+      var sh = shards[si];
+      ctx.save();
+      ctx.globalAlpha = clamp(sh.life / sh.max, 0, 1);
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.fillStyle = sh.color;
+      ctx.fillRect(-sh.s / 2, -sh.s / 2, sh.s, sh.s);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
     // xN label above the launcher (counts down as balls leave; hidden at 0)
     var labelN = 0;
     if (run.phase === 'aim') labelN = run.balls;
@@ -663,7 +891,7 @@
       ctx.font = '800 17px ' + FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = BLUE;
+      ctx.fillStyle = ballColor();
       ctx.fillText('x' + labelN, clamp(run.lr * W, 26, W - 26), floorY - 2 * R - 22);
     }
   }
@@ -673,27 +901,51 @@
     if (!lastTs) lastTs = ts;
     var raw = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
     lastTs = ts;
-    var dt = raw * FF;
+    var dt = raw * SPEED;              // SPEED scales ball speed, stream cadence and turn flow together
     if (run) {
-      var MAXS = 1 / 240;
-      var n = Math.min(40, Math.max(1, Math.ceil(dt / MAXS)));
+      var MAXS = 1 / 240;              // crisp 240Hz substeps → no tunnelling even at 3×
+      var n = Math.min(60, Math.max(1, Math.ceil(dt / MAXS)));
       var sdt = dt / n;
       for (var i = 0; i < n; i++) step(sdt);
+      if (run.phase === 'firing') {
+        run.substeps = n;
+        var px = run.speed * sdt;
+        if (px > run.subPx) run.subPx = px;
+      }
+      updateFx(raw);
       draw();
     }
     requestAnimationFrame(frame);
   }
 
   // ------------------------------------------------------------------ events
-  function toggleFF() {
-    FF = FF === 1 ? 2 : 1;
+  function cycleSpeed() {
+    SPEED = SPEED === 1 ? 2 : (SPEED === 2 ? 3 : 1);
+    store.speed = SPEED;
+    saveStore();
     updateUi();
+  }
+
+  function togglePower() {
+    POWER = !POWER;
+    store.power = POWER;
+    saveStore();
+    updateUi();
+  }
+
+  function toggleMute() {
+    MUTED = !MUTED;
+    store.muted = MUTED;
+    saveStore();
+    updateUi();
+    if (!MUTED) sfx('pop');
   }
 
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return; // right/middle → no aim
     if (run.phase !== 'aim') return;
     e.preventDefault();
+    if (!MUTED) audio();   // prime Web Audio on the first user gesture
     pointerId = e.pointerId;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     run.aiming = true;
@@ -720,8 +972,10 @@
 
   restartBtn.addEventListener('click', function () { startNew(); });
   againBtn.addEventListener('click', function () { startNew(); });
-  speedBtn.addEventListener('click', function () { toggleFF(); });
-  ffBtn.addEventListener('click', function () { toggleFF(); });
+  speedBtn.addEventListener('click', function () { if (!MUTED) audio(); cycleSpeed(); });
+  ffBtn.addEventListener('click', function () { if (!MUTED) audio(); cycleSpeed(); });
+  powerBtn.addEventListener('click', function () { if (!MUTED) audio(); togglePower(); });
+  muteBtn.addEventListener('click', function () { toggleMute(); });
   recallBtn.addEventListener('click', function () { recall(); });
 
   window.addEventListener('resize', function () {
@@ -750,16 +1004,30 @@
         drops: run.drops.map(function (d) { return { x: d.x, y: d.y, landed: d.landed }; }),
         queue: run.queue,
         slide: run.slide,
-        ff: FF,
+        ff: SPEED,
+        speed: SPEED,
+        power: POWER,
+        muted: MUTED,
+        ballColor: ballColor(),
+        hits: run.hits.slice(-40),
+        streak: run.streak,
+        shards: shards.length,
+        flashes: flashes.length,
+        substeps: run.substeps,
+        subPx: run.subPx,
+        audio: AC ? AC.state : null,
         aim: run.aim ? run.aim.ang / DEG : null,
         aiming: run.aiming,
         overlay: !overlay.hidden,
-        geom: { W: W, H: H, cellW: cellW, cellH: cellH, gridTop: gridTop, floorY: floorY, R: R, itemR: itemR, dotR: dotR, Ly: Ly }
+        geom: { W: W, H: H, cellW: cellW, cellH: cellH, gridTop: gridTop, floorY: floorY, R: R, itemR: itemR, dotR: dotR, Ly: Ly, gap: GAP, brickR: BRICK_R }
       };
     }
   };
 
   loadStore();
+  SPEED = store.speed;
+  POWER = store.power;
+  MUTED = store.muted;
   layout();
   run = makeRun(store.run);
   store.run = snapshotRun();
