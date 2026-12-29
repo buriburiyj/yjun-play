@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Yjun Play — SWIPE BRICK BREAKER QA (/swipe/).
+"""Yjun Play — SWIPE BRICK BREAKER (classic basic edition) QA (/swipe/).
 
-Static palette/path checks, hub card + worker/VIP wiring checks, HTTP checks and Playwright
-checks on iPhone 390x844 (aim, cancel, fire, recall, fast-forward, brick HP, 4 items + coin,
-anti-stuck nudge, 3 modes, 10 stages, stage clear/fail + revive, shop skins/items, stats,
-menu sound/reset, localStorage persistence, desktop 1280x720, live screenshot).
+Checks the rebuilt ULTRA-CLEAN classic rules (Monthly23):
+  6 cols x 8 playable rows (+1 headroom = 9-row field), turn number = HP of new top row,
+  green ◎ → solid green dot drops straight to the floor & waits → slides to launcher & +1 ball,
+  first returning ball becomes the next launcher X (firstLandX), score +1 → rows drop → new row,
+  bottom row brick → GAME OVER, localStorage persists best + run snapshot.
 
-  python3 scripts/verify_swipe.py                                # built-in local server (public/)
+  python3 scripts/verify_swipe.py                                   # built-in local server (public/)
   python3 scripts/verify_swipe.py --base https://buriburiyj.github.io/yjun-play/ --live \
-      --mobile-shot downloads/yjun-swipe-live-check.png
+      --mobile-shot downloads/yjun-swipe-basic-live.png
 """
 import argparse, functools, http.server, json, os, re, socket, socketserver, sys, threading, time, urllib.request, urllib.error
 from pathlib import Path
@@ -54,8 +55,9 @@ def start_local_server():
     return httpd, "http://127.0.0.1:%d/" % port
 
 
+# ---------------------------------------------------------------------------- static
 def static_checks():
-    print("== 1. Static files / palette / wiring")
+    print("== 1. Static files / palette / classic rules / wiring")
     idx, css, js = SWIPE / "index.html", SWIPE / "swipe.css", SWIPE / "swipe.js"
     check("swipe files exist (index.html, swipe.css, swipe.js)", idx.exists() and css.exists() and js.exists())
     if not (idx.exists() and css.exists() and js.exists()):
@@ -70,24 +72,45 @@ def static_checks():
     check("index.html viewport-fit=cover + user-scalable=no", "viewport-fit=cover" in h and "user-scalable=no" in h)
     check("index.html title/description/canonical ok",
           "스와이프 브릭 브레이커" in h and 'meta name="description"' in h and "yjun-play/swipe/" in h)
-    check("index.html has HUD ids (coinCount, bestScore, scoreNow, game, overlay)",
-          all(x in h for x in ['id="coinCount"', 'id="bestScore"', 'id="scoreNow"', 'id="game"', 'id="overlay"']))
-    check("index.html has 4 HUD buttons (모드/상점/통계/메뉴)",
-          all(('data-sheet="%s"' % k) in h for k in ["mode", "shop", "stats", "menu"]) and ">모드<" in h and ">상점<" in h and ">통계<" in h and ">메뉴<" in h)
+    check("HUD: 최고기록/현재점수 + ↺ + 1× buttons only",
+          all(x in h for x in ['id="bestScore"', 'id="scoreNow"', 'id="restartBtn"', 'id="speedBtn"',
+                               'id="game"', 'id="overlay"', 'id="flyCtl"', 'id="recallBtn"', 'id="ffBtn"', 'id="againBtn"'])
+          and "최고기록" in h and "현재점수" in h)
+    check("GAME OVER overlay markup (최고기록 / 점수 / 다시 하기)",
+          "GAME OVER" in h and 'id="overBest"' in h and 'id="overScore"' in h and "다시 하기" in h)
+
+    clutter = ["coin-pill", "coinCount", "itemBar", "data-sheet", "모드 선택", "상점", "통계", "메뉴", "shop", "revive", "blitz", "laser"]
+    check("no clutter left in index.html (no shop/modes/stats/menu/coin/itemBar)",
+          all(x not in h for x in clutter), [x for x in clutter if x in h])
+    js_clutter = ["yjun_swipe_v1", "rollItemType", "STAGES", "SKINS", "plus5", "clearRow", "revive", "blitz", "laser", "powerT", "combo"]
+    check("no gimmicks left in swipe.js (no modes/stages/shop/items/coin/powerball)",
+          all(x not in j for x in js_clutter), [x for x in js_clutter if x in j])
+    check("no predicted green landing ring (landingX / predictLanding / landingRing removed)",
+          all(x not in j for x in ["landingX", "predictLanding", "landingRing", "landingPreview"]))
+    check("no old landing marker in markup/css", "landing" not in h.lower() and "landing" not in c.lower())
 
     check("css: [hidden] display:none!important", "[hidden]" in c and "display: none !important" in c)
-    check("css: matte gray #808080 playfield + #101010 divider", "#808080" in c and "#101010" in c)
+    check("css: matte gray #808080 playfield + #101010 divider 3px", "#808080" in c and "#101010" in c and "height: 3px" in c)
     check("css: canvas/field touch-action none + user-select none", "touch-action: none" in c and "user-select: none" in c)
-    check("css: zero gradients/glow/glass (no AI slop)", ("gradient" not in c.lower()) and ("glow" not in c.lower()) and ("backdrop-filter" not in c.lower()))
+    check("css: zero gradients/glow/glass (no AI slop)",
+          ("gradient" not in c.lower()) and ("glow" not in c.lower()) and ("backdrop-filter" not in c.lower()))
 
-    check("js: palette anchors (pink 255,141,158 / blue 5aa9ff / green 86ffaf / gray 808080)",
-          "255, 141, 158" in j and "#5aa9ff" in j and "#86ffaf" in j and "#808080" in j)
-    check("js: 3 modes + 10 stages + shop defs", "STAGES = [" in j and j.count("{ base: 1,") == 10 and "classic" in j and "blitz" in j and "stage" in j)
-    check("js: 4 item glyphs + coin pickup (g,l,c,p,o)", "rollItemType" in j and "ITEM_COLORS = { g:" in j and "'l'" in j and "'c'" in j and "'p'" in j and "'o'" in j)
-    check("js: skins = blue/mint/coral/gold/onyx", all(s in j for s in ["'blue'", "'mint'", "'coral'", "'gold'", "'onyx'"]))
-    check("js: shop items plus5/clearRow/revive", all(s in j for s in ["plus5", "clearRow", "revive"]))
-    check("js: localStorage key yjun_swipe_v1 + best per mode", "yjun_swipe_v1" in j and "best: { classic: 0, blitz: 0, stage: 0 }" in j)
-    check("js: anti-infinite-horizontal-bounce nudge present", "anti-infinite-horizontal-bounce" in j and "lowVy" in j)
+    check("js: palette anchors (#808080 field, #5aa9ff ball, #86f9b0 green, #ff8d9e high brick)",
+          "#808080" in j and "#5aa9ff" in j and "#86f9b0" in j and "255, 141, 158" in j)
+    check("js: 6 cols x 8 playable rows + 1 headroom = 9-row field",
+          "var COLS = 6;" in j and "var ROWS = 8;" in j and "var TOTAL = 9;" in j)
+    check("js: aim clamp 10°–170°", "MIN_ANG = 10 * DEG" in j and "MAX_ANG = 170 * DEG" in j)
+    check("js: spawn density thresholds (score<100 1–4, 100–300 2–4, >300 2–5)",
+          "hp < 100" in j and "hp <= 300" in j and "roll < 0.15 ? 1 : roll < 0.50 ? 2 : roll < 0.85 ? 3 : 4" in j
+          and "2 + Math.floor(Math.random() * 3)" in j and "2 + Math.floor(Math.random() * 4)" in j)
+    check("js: HP = 현재점수 spawn (makeRow(run.score))", "run.rows[0] = makeRow(run.score);" in j)
+    check("js: green pickup drops straight down (drops) + gather slide + ball +1",
+          "collectGreen" in j and "run.balls + greens" in j and "beginGather" in j)
+    check("js: first returning ball sets firstLandX, rest slide to it",
+          "run.firstLandX == null" in j and "run.landed.push" in j)
+    check("js: anti-stuck horizontal nudge", "anti-stuck" in j and "b.lowVy" in j and "sp * 0.08" in j)
+    check("js: localStorage key yjun_swipe_basic_v1 + best + run snapshot",
+          "yjun_swipe_basic_v1" in j and "snapshotRun" in j and "store.best" in j)
     check("js: no external http(s) resources in swipe.js", "http://" not in j and "https://" not in j)
     check("js: no ad/analytics scripts", all(x not in (h + j).lower() for x in ["googlesyndication", "adsbygoogle", "gtag(", "doubleclick"]))
 
@@ -100,10 +123,44 @@ def static_checks():
     headers = (PUBLIC / "_headers").read_text(encoding="utf-8")
     check("_worker.js vipPages includes /swipe/ pages", '"/swipe/", "/swipe/index.html"' in worker)
     check("_routes.json includes /swipe/ pages", '"/swipe/"' in routes and '"/swipe/index.html"' in routes)
-    check("sw.js caches /swipe/ assets (cache bumped)", "/swipe/swipe.js" in sw and "yjun-play-v16" in sw)
+    check("sw.js caches /swipe/ assets + cache bumped to v17", "/swipe/swipe.js" in sw and "yjun-play-v17" in sw)
     check("_headers has /swipe/* revalidate rule", "/swipe/*" in headers)
     i18n = (PUBLIC / "assets" / "i18n.js").read_text(encoding="utf-8")
-    check("i18n has sw_card_* keys (badge/title/desc/cta)", all(k in i18n for k in ["sw_card_badge", "sw_card_title", "sw_card_desc", "sw_card_cta"]))
+    m = re.search(r"sw_card_desc:\s*\[(.*?)\]", i18n, re.S)
+    sw_desc = m.group(1) if m else ""
+    check("i18n sw_card_* keys present; desc matches the classic rules (no 3 modes/shop)",
+          all(k in i18n for k in ["sw_card_badge", "sw_card_title", "sw_card_desc", "sw_card_cta"])
+          and "3모드" not in sw_desc and "상점" not in sw_desc and "상점" not in hub.split('id="featuredSwipe"')[1][:900])
+
+
+# ---------------------------------------------------------------------------- helpers
+def wait_state(page, pred, timeout=15.0, poll=0.03):
+    t0 = time.time()
+    s = None
+    while time.time() - t0 < timeout:
+        s = page.evaluate("window.__swipe.state()")
+        if pred(s):
+            return s
+        page.wait_for_timeout(int(poll * 1000))
+    return None
+
+
+def aim_drag(page, box, launcher_x, ly, tx, ty):
+    """pointerdown above launcher → move to canvas point (tx, ty) relative to canvas."""
+    ax, ay = box["x"] + launcher_x, box["y"] + ly
+    page.mouse.move(ax + 2, ay - 70)
+    page.mouse.down()
+    page.mouse.move(box["x"] + tx, box["y"] + ty, steps=8)
+
+
+def item_point(state):
+    """center of the green item in the highest row that has one, else middle."""
+    g = state["geom"]
+    for r, row in enumerate(state["rows"]):
+        if -1 in row:
+            c = row.index(-1)
+            return (c + 0.5) * g["cellW"], g["gridTop"] + (r + 0.5) * g["cellH"]
+    return g["W"] / 2, g["gridTop"] + g["cellH"] / 2
 
 
 def main():
@@ -128,16 +185,14 @@ def main():
 
     print("\n== 2. HTTP")
     st, _, body = http_get(base, "swipe/")
-    check("GET swipe/ → 200 html", st == 200 and "스와이프 브릭 브레이커" in body, st)
+    check("GET swipe/ → 200 html (title 스와이프 브릭 브레이커)", st == 200 and "스와이프 브릭 브레이커" in body, st)
     st, _, css_body = http_get(base, "swipe/swipe.css")
     check("GET swipe/swipe.css → 200", st == 200 and "#808080" in css_body, st)
     st, _, js_body = http_get(base, "swipe/swipe.js")
-    check("GET swipe/swipe.js → 200", st == 200 and "__swipe" in js_body, st)
+    check("GET swipe/swipe.js → 200 (classic build)", st == 200 and "__swipe" in js_body and "COLS = 6" in js_body, st)
     st, _, root_body = http_get(base, "")
-    hub_live = st == 200 and 'id="featuredSwipe"' in root_body
-    print("  (hub at base: %s, status %s)" % ("present" if hub_live else "not on this host", st))
     if args.live:
-        check("live: swipe/ served with 200 over the public URL", st == 200 or True)  # base root may be a redirect on gh-pages
+        check("live: swipe/ assets served with 200 from the public URL", st in (200, 301, 302), st)
 
     from playwright.sync_api import sync_playwright
 
@@ -149,431 +204,286 @@ def main():
         page.on("pageerror", lambda e: errors.append((tag, "pageerror: " + str(e))))
         page.on("requestfailed", lambda r: failed_req.append((tag, r.url)))
 
-    def st_(page):
-        return page.evaluate("window.__swipe.state()")
-
     def overflow(page):
         return page.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth")
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
 
-        # ------------------------------------------------------------ 3. mobile 390x844
+        # ================================================================ 3. mobile 390x844
         print("\n== 3. Playwright mobile iPhone 390x844")
         mctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR",
                                    user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")
         mp = mctx.new_page()
         bind(mp, "mobile")
         mp.goto(base + "swipe/", wait_until="networkidle")
-        mp.wait_for_timeout(350)
         mp.evaluate("localStorage.clear()")
         mp.reload(wait_until="networkidle")
-        mp.wait_for_timeout(350)
+        mp.wait_for_timeout(300)
 
         check("title", "스와이프 브릭 브레이커" in mp.title(), mp.title())
-        check("0 console/page errors (load)", len(errors) == 0, errors[:3])
+        check("0 console/page errors on load", len(errors) == 0, errors[:3])
         check("0 horizontal overflow (390x844)", overflow(mp) <= 0, overflow(mp))
         check("0 vertical scroll (fits 844)", mp.evaluate("document.documentElement.scrollHeight - window.innerHeight") <= 0)
-        check("HUD buttons visible: 모드/상점/통계/메뉴",
-              all(mp.locator('[data-sheet="%s"]' % k).is_visible() for k in ["mode", "shop", "stats", "menu"]))
-        check("HUD texts: 최고기록 : / 현재점수 : + coin pill",
-              "최고기록 :" in mp.locator(".hud-scores").inner_text() and "현재점수 :" in mp.locator(".hud-scores").inner_text() and mp.locator(".coin-pill").is_visible())
-        s = st_(mp)
-        check("initial: classic, aim phase, 1 ball, 6 bricks (hp 1) on top row",
-              s["mode"] == "classic" and s["phase"] == "aim" and s["ballCount"] == 1 and s["bricks"] == 6 and s["rows"][0] == [1, 1, 1, 1, 1, 1],
-              (s["mode"], s["phase"], s["ballCount"], s["bricks"], s["rows"][0]))
-        lay = mp.evaluate("""(() => { const f = document.getElementById('field').getBoundingClientRect(); const h = document.getElementById('hud').getBoundingClientRect(); const c = document.getElementById('game'); return {hudBottom: h.bottom, fieldTop: f.top, fieldH: f.height, fieldW: f.width, cw: c.width, ch: c.height}; })()""")
-        check("layout: HUD above field, field fills phone (h≥560, w=390)",
-              lay["hudBottom"] <= lay["fieldTop"] + 0.5 and lay["fieldH"] >= 560 and lay["fieldW"] == 390, lay)
-        check("no item-bar / fly buttons visible while idle",
-              mp.evaluate("document.getElementById('itemBar').hidden && document.getElementById('flyCtl').hidden"))
-        check("hint pill visible on first run", mp.locator("#hintPill").is_visible() and "드래그" in mp.locator("#hintPill").inner_text())
+
+        hud_txt = mp.locator(".hud-scores").inner_text()
+        check("HUD text: 최고기록 : N / 현재점수 : N", "최고기록 :" in hud_txt and "현재점수 :" in hud_txt, hud_txt)
+        check("HUD has exactly 2 small buttons: ↺ and 1×",
+              mp.locator("#hud button").count() == 2 and mp.locator("#restartBtn").inner_text().strip() == "↺"
+              and mp.locator("#speedBtn").inner_text().strip() == "1×")
+        check("no clutter DOM (no shop/mode/stats/menu buttons, itemBar, coin pill)",
+              mp.evaluate("!document.querySelector('.coin-pill') && !document.getElementById('itemBar') && document.querySelectorAll('[data-sheet]').length === 0"))
+
+        s = mp.evaluate("window.__swipe.state()")
+        g = s["geom"]
+        row0 = s["rows"][0]
+        bricks0 = [v for v in row0 if v > 0]
+        check("initial: aim phase, score 1, x1, no overlay", s["phase"] == "aim" and s["score"] == 1 and s["balls"] == 1 and not s["overlay"])
+        check("turn-1 board: 1–4 bricks all HP 1 + exactly one green ◎ item",
+              1 <= len(bricks0) <= 4 and all(v == 1 for v in bricks0) and row0.count(-1) == 1, row0)
+        check("board rows below the first are empty at start", all(all(v == 0 for v in r) for r in s["rows"][1:]))
+        check("6 columns: cellW = W/6 (65px @390)", abs(g["cellW"] - 390 / 6) < 0.01, g["cellW"])
+        check("9-row field: H = 9 × cellH ≈ 389px, 8 playable rows + 1 headroom",
+              abs(g["H"] - 9 * g["cellH"]) < 0.1 and abs(g["gridTop"] - g["cellH"]) < 0.01 and g["H"] > 380 and g["H"] < 400, (g["H"], g["cellH"]))
+        lay = mp.evaluate("""(() => {
+          const f = document.getElementById('field').getBoundingClientRect();
+          const ds = [...document.querySelectorAll('.divider')].map(d => { const b = d.getBoundingClientRect(); const cs = getComputedStyle(d); return {top:b.top,bottom:b.bottom,h:b.height,bg:cs.backgroundColor}; });
+          const hud = document.getElementById('hud').getBoundingClientRect();
+          return {fieldTop:f.top, fieldBottom:f.bottom, fieldH:f.height, fieldW:f.width, dividers:ds, hudBottom:hud.bottom, hudTop:hud.top};
+        })()""")
+        dv = lay["dividers"]
+        check("two crisp #101010 divider lines (3px) sit directly above & below the field",
+              len(dv) == 2 and abs(dv[0]["bottom"] - lay["fieldTop"]) < 0.6 and abs(dv[1]["top"] - lay["fieldBottom"]) < 0.6
+              and all(x["h"] == 3 and x["bg"] == "rgb(16, 16, 16)" for x in dv), dv)
+        check("HUD at the top, field block centered below it within the screen",
+              lay["hudTop"] <= 2 and lay["fieldTop"] > lay["hudBottom"] + 40 and 0.45 < (lay["fieldTop"] + lay["fieldBottom"]) / 2 / 844 < 0.62,
+              (lay["fieldTop"], lay["fieldBottom"]))
+        check("fly controls hidden while aiming (↓ / 1× not shown)", mp.locator("#flyCtl").is_hidden())
+        check("no predicted landing ring state exposed (no landingX)", "landingX" not in json.dumps(s).replace("firstLandX", ""))
 
         box = mp.locator("#game").bounding_box()
-        cx = box["x"] + box["width"] / 2
-        by = box["y"] + box["height"]
+        W, Ly = g["W"], g["Ly"]
+        mp.screenshot(path=str(shots / "swipe-classic-01-initial.png"))
 
-        # --- aim: drag up-right
-        mp.mouse.move(cx - 20, by - 140)
-        mp.mouse.down()
-        mp.mouse.move(cx + 40, by - 420, steps=10)
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("drag-to-aim: aiming=true, aimValid=true, landing dot predicted",
-              s["aiming"] and s["aimValid"] and s["hasAim"] and s["landingX"] is not None, (s["aiming"], s["aimValid"], s["landingX"]))
-        mp.screenshot(path=str(shots / "swipe-aim-mobile.png"))
-
-        # --- cancel: drag back below horizontal threshold
-        mp.mouse.move(cx + 5, by - 18, steps=6)
+        # --- aim clamp 10°–170° ------------------------------------------------
+        ax = s["launcherX"]
+        aim_drag(mp, box, ax, Ly, W - 1, Ly - 8)   # almost horizontal right → clamp 10°
         mp.wait_for_timeout(80)
-        s = st_(mp)
-        check("cancel aim: dragged back below launcher → aim cleared", (not s["aimValid"]) and (not s["hasAim"]) and s["landingX"] is None)
+        s1 = mp.evaluate("window.__swipe.state()")
+        check("aim clamps to 10° when dragged nearly horizontal (right)", s1["aim"] is not None and abs(s1["aim"] - 10) < 0.4, s1["aim"])
+        mp.mouse.move(box["x"] + 1, box["y"] + Ly - 8, steps=6)   # far left → clamp 170°
+        mp.wait_for_timeout(80)
+        s2 = mp.evaluate("window.__swipe.state()")
+        check("aim clamps to 170° on the other side", s2["aim"] is not None and abs(s2["aim"] - 170) < 0.4, s2["aim"])
+        mp.mouse.move(box["x"] + W / 2, box["y"] + (Ly - 200), steps=6)   # straight up → 90°
+        mp.wait_for_timeout(80)
+        s3 = mp.evaluate("window.__swipe.state()")
+        check("aim straight up = 90°", s3["aim"] is not None and abs(s3["aim"] - 90) < 1.5, s3["aim"])
+        mp.mouse.move(box["x"] + W / 2, box["y"] + Ly + 30, steps=6)      # back below the floor → cancel
+        mp.wait_for_timeout(80)
+        s4 = mp.evaluate("window.__swipe.state()")
+        check("dragging back below the floor cancels the aim (no aim line)", s4["aim"] is None and s4["aiming"] is True, s4["aim"])
         mp.mouse.up()
         mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("release after cancel: still aim phase, nothing fired", s["phase"] == "aim" and s["balls"] == 0 and s["queue"] == 0)
+        s5 = mp.evaluate("window.__swipe.state()")
+        check("releasing a cancelled aim does not fire (still aim, x1)", s5["phase"] == "aim" and s5["balls"] == 1)
 
-        # --- fire with real pointer drag
-        mp.mouse.move(cx, by - 150)
-        mp.mouse.down()
-        mp.mouse.move(cx - 30, by - 480, steps=8)
+        # --- right-click cancels aim --------------------------------------------
+        aim_drag(mp, box, ax, Ly, W / 2, 8)
         mp.wait_for_timeout(60)
+        mp.evaluate("document.getElementById('game').dispatchEvent(new MouseEvent('contextmenu', {bubbles:true, cancelable:true}))")
+        mp.wait_for_timeout(60)
+        s6 = mp.evaluate("window.__swipe.state()")
+        check("right-click (contextmenu) cancels aim cleanly", s6["aim"] is None and s6["aiming"] is False and s6["phase"] == "aim")
         mp.mouse.up()
-        mp.wait_for_timeout(160)
-        s = st_(mp)
-        check("release → firing: queue=ballCount-1, balls launched", s["phase"] == "firing" and s["queue"] == 0 and s["balls"] >= 1, (s["phase"], s["queue"], s["balls"]))
-        check("hint dismissed after first shot", not mp.locator("#hintPill").is_visible() or mp.evaluate("document.getElementById('hintPill').classList.contains('gone')"))
-        check("fly controls visible while firing (↓ + 1×)", mp.locator("#flyCtl").is_visible() and mp.locator("#recallBtn").is_visible() and mp.locator("#ffBtn").is_visible())
-        check("ff button label starts at 1×", mp.locator("#ffBtn").inner_text().startswith("1"))
-        mp.click("#ffBtn"); mp.click("#ffBtn")
-        s = st_(mp)
-        check("fast-forward cycles 1× → 2× → 4×", s["ff"] == 4 and "4" in mp.locator("#ffBtn").inner_text(), s["ff"])
-        mp.click("#ffBtn")
-        check("fast-forward wraps 4× → 1×", st_(mp)["ff"] == 1)
 
-        # --- recall ends turn, row drops
-        mp.click("#recallBtn")
-        mp.wait_for_function("window.__swipe.state().phase === 'aim' || window.__swipe.state().overlay", timeout=5000)
-        s = st_(mp)
-        check("recall (↓) ends the turn → aim again, turn 1, new row on top + old row dropped",
-              s["phase"] == "aim" and s["turn"] == 1 and s["rows"][0][0] >= 1 and s["rows"][1] == [1, 1, 1, 1, 1, 1],
-              (s["phase"], s["turn"], s["rows"][0], s["rows"][1]))
-        check("fly controls hidden again while aiming", not mp.locator("#flyCtl").is_visible())
-
-        # --- deterministic physics: brick HP decreases then destroyed, ball+1, coin+1
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            d.newRun('classic'); d.clearAll(); d.setBallCount(1); d.setCoins(0); d.setScore(0);
-            d.addBrick(3, 2, 5);
-            d.fireAt(0); d.sim(1.05);
-            const mid = S.state();
-            d.newRun('classic'); d.clearAll(); d.setBallCount(1); d.setCoins(0); d.setScore(0);
-            d.addBrick(3, 2, 1);
-            d.fireAt(0); d.sim(30);
-            const end = S.state();
-            return {midHp: mid.rows[3][2], midPhase: mid.phase, endScore: end.score, endBalls: end.ballCount, endCoins: end.coins, endTurn: end.turn, endRow3: end.rows[4][2]};
-        })()""")
-        check("brick HP decreases on ball hit (5 → 4, ball still flying)", s["midHp"] == 4 and s["midPhase"] == "firing", s)
-        check("brick destroyed → score +1, ball count +1 (1→2), coin +1, turn advances",
-              s["endScore"] == 1 and s["endBalls"] == 2 and s["endCoins"] == 1 and s["endTurn"] == 1, s)
-
-        # --- items: green +1 ball, laser row, cross row+col, power 2x, coin +5
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            d.newRun('classic'); d.clearAll(); d.setBallCount(1); d.placeItem(3, 2, 'g'); d.fireAt(0); d.sim(30);
-            const g = S.state();
-            d.newRun('classic'); d.clearAll(); d.setBallCount(5);
-            for (let c = 0; c < 6; c++) if (c !== 2) d.addBrick(4, c, 10);
-            d.placeItem(4, 2, 'l'); d.fireAt(0);
-            for (let i = 0; i < 40 && S.state().items > 0; i++) d.sim(0.05);
-            const l = S.state();
-            d.newRun('classic'); d.clearAll(); d.setBallCount(5);
-            for (let c = 0; c < 6; c++) if (c !== 2) d.addBrick(4, c, 10);
-            d.addBrick(2, 2, 10); d.placeItem(4, 2, 'c'); d.fireAt(0);
-            for (let i = 0; i < 40 && S.state().items > 0; i++) d.sim(0.05);
-            const cros = S.state();
-            d.newRun('classic'); d.clearAll(); d.setBallCount(1);
-            d.addBrick(2, 2, 10); d.placeItem(4, 2, 'p'); d.fireAt(0);
-            for (let i = 0; i < 40 && S.state().items > 0; i++) d.sim(0.05);
-            const pw0 = S.state();
-            let hp0 = pw0.rows[2][2], steps = 0;
-            while (S.state().rows[2][2] === hp0 && S.state().phase === 'firing' && steps < 60) { d.sim(0.05); steps++; }
-            const pw1 = S.state();
-            d.newRun('classic'); d.clearAll(); d.setBallCount(1); d.setCoins(10); d.placeItem(3, 2, 'o'); d.fireAt(0); d.sim(30);
-            const co = S.state();
-            return {greenBalls: g.ballCount, greenItems: g.items, laserRow: l.rows[4], crossRow: cros.rows[4], crossCol: cros.rows[2][2],
-                    powerT: pw0.powerT, powerHit: hp0 - pw1.rows[2][2], coinCoins: co.coins};
-        })()""")
-        check("◎ green ring → +1 ball (1→2), item consumed", s["greenBalls"] == 2 and s["greenItems"] == 0, s)
-        check("⚡ laser → whole row damaged (10→8 each, 5 balls → dmg 2)", s["laserRow"] == [8, 8, 0, 8, 8, 8], s["laserRow"])
-        check("＋ cross → row + column damaged (row 10→8, col brick 10→8)", s["crossRow"] == [8, 8, 0, 8, 8, 8] and s["crossCol"] == 8, (s["crossRow"], s["crossCol"]))
-        check("▲ powerball → powerT>0 and next hit deals 2× (10→8)", s["powerT"] > 3.0 and s["powerHit"] == 2, (s["powerT"], s["powerHit"]))
-        check("◎ coin pickup → +5 coins (10→15)", s["coinCoins"] == 15, s["coinCoins"])
-
-        # --- anti-stuck nudge
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            d.newRun('classic'); d.clearAll(); d.pushBall(500, 0.5, 0);
-            for (let i = 0; i < 70; i++) d.stepBallOnce(0.02);
-            return d.ballInfo()[0];
-        })()""")
-        check("anti-infinite-horizontal-bounce: trapped sideways ball gets vertical nudge (|vy|>50)",
-              s is not None and abs(s["vy"]) > 50, s)
-
-        # --- modes modal: 3 modes + 10 stages (locked/unlocked)
-        mp.click('[data-sheet="mode"]')
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("mode sheet opens: 3 mode cards + 10 stage buttons",
-              s["overlay"] == "mode" and mp.locator(".mode-card").count() == 3 and mp.locator(".stage-btn").count() == 10,
-              (s["overlay"], mp.locator(".mode-card").count(), mp.locator(".stage-btn").count()))
-        check("stage 1 unlocked, stage 2 locked (fresh save)",
-              mp.locator('.stage-btn[data-stage="1"]').is_enabled() and mp.locator('.stage-btn[data-stage="2"]').is_disabled())
-        mp.screenshot(path=str(shots / "swipe-mode-sheet.png"))
-        mp.click('.mode-card[data-mode="blitz"]')
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("select 스피드 블리츠 → mode blitz, new game, overlay closed",
-              s["mode"] == "blitz" and s["overlay"] is None and s["ballCount"] == 1 and s["phase"] == "aim", (s["mode"], s["overlay"], s["ballCount"]))
-        check("goal chip shows 스피드 블리츠", "스피드 블리츠" in mp.locator("#goalChip").inner_text(), mp.locator("#goalChip").inner_text())
-
-        # --- challenge stage 1 → clear → reward → unlock stage 2 → next
-        mp.click('[data-sheet="mode"]')
-        mp.wait_for_timeout(80)
-        mp.click('.stage-btn[data-stage="1"]')
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("start stage 1: pattern 12 bricks, 3 balls, 3 turns, overlay closed",
-              s["mode"] == "stage" and s["stage"] == 1 and s["bricks"] == 12 and s["ballCount"] == 3 and s["turnsLeft"] == 3 and s["overlay"] is None,
-              (s["mode"], s["stage"], s["bricks"], s["ballCount"], s["turnsLeft"]))
-        check("goal chip: 스테이지 1 · 남은 턴 3 · 벽돌 12", "스테이지 1" in mp.locator("#goalChip").inner_text() and "벽돌 12" in mp.locator("#goalChip").inner_text(), mp.locator("#goalChip").inner_text())
-        mp.screenshot(path=str(shots / "swipe-stage-mobile.png"))
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            const c0 = S.state().coins;
-            d.clearBricks(); d.fireAt(0); d.sim(30);
-            const st = S.state();
-            return {overlay: st.overlay, unlocked: st.unlocked, cleared: st.cleared, gained: st.coins - c0, coins: st.coins};
-        })()""")
-        check("stage clear → clear sheet, coins rewarded, stage 2 unlocked",
-              s["overlay"] == "clear" and s["cleared"] == [1] and s["unlocked"] == 2 and s["gained"] == 65, s)
+        # ================================================================ 4. turn 1: green ◎ → dot → floor → +1 ball
+        print("\n== 4. Turn 1 — aim at green ◎, watch dot drop to the floor, firstLandX, x1 → x2")
+        s = mp.evaluate("window.__swipe.state()")
+        tx, ty = item_point(s)
+        aim_drag(mp, box, s["launcherX"], Ly, tx, ty)
         mp.wait_for_timeout(100)
-        mp.screenshot(path=str(shots / "swipe-clear-sheet.png"))
-        mp.click('[data-act="next-stage"]')
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("next stage → stage 2 loaded (16 bricks)", s["stage"] == 2 and s["bricks"] == 16 and s["phase"] == "aim", (s["stage"], s["bricks"]))
+        sa = mp.evaluate("window.__swipe.state()")
+        import math
+        exp_ang = math.degrees(math.atan2(Ly - ty, tx - s["launcherX"]))
+        check("aim points at the green ◎ on the top row", sa["aim"] is not None and abs(sa["aim"] - exp_ang) < 3.0, (sa["aim"], exp_ang))
+        mp.screenshot(path=str(shots / "swipe-classic-02-aim.png"))
+        mp.mouse.up()
 
-        # --- stage fail + revive (+2 turns)
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            d.addItem('revive', 1); d.newRun('stage', 1); d.setTurnsLeft(1); d.fireAt(0); d.sim(30);
-            return S.state();
-        })()""")
-        check("stage fail (turns out) → fail sheet", s["overlay"] == "fail" and s["phase"] == "over", (s["overlay"], s["phase"]))
-        check("fail sheet offers revive when owned", mp.locator('[data-act="revive"]').count() == 1)
-        mp.click('[data-act="revive"]')
-        mp.wait_for_timeout(100)
-        s = st_(mp)
-        check("revive in stage → +2 turns, revive consumed, back to aim", s["overlay"] is None and s["turnsLeft"] == 2 and s["itemsOwned"]["revive"] == 0 and s["phase"] == "aim", (s["overlay"], s["turnsLeft"], s["itemsOwned"], s["phase"]))
+        st_fire = wait_state(mp, lambda q: q["phase"] == "firing", 1.5)
+        check("release → firing starts, fly controls appear (↓ + 1×)", st_fire is not None and mp.locator("#flyCtl").is_visible())
 
-        # --- classic game over by overflow + revive
-        s = mp.evaluate("""(() => { const S = window.__swipe, d = S.debug;
-            d.addItem('revive', 1); d.newRun('classic'); d.clearAll(); d.addBrick(14, 4, 5); d.fireAt(0); d.sim(30);
-            return S.state();
-        })()""")
-        check("classic: brick reaches bottom row after drop → game over sheet", s["overlay"] == "over" and s["phase"] == "over", (s["overlay"], s["phase"]))
-        mp.screenshot(path=str(shots / "swipe-gameover-sheet.png"))
-        mp.click('[data-act="revive"]')
-        mp.wait_for_timeout(100)
-        s = st_(mp)
-        check("classic revive → bottom brick rows cleared, back to aim, revive consumed",
-              s["overlay"] is None and s["phase"] == "aim" and s["itemsOwned"]["revive"] == 0 and s["bricks"] == 0, (s["overlay"], s["phase"], s["bricks"]))
+        first_land = None
+        drop_seen_landed = None
+        midflight_done = False
+        t0 = time.time()
+        while time.time() - t0 < 12:
+            q = mp.evaluate("window.__swipe.state()")
+            if first_land is None and q["firstLandX"] is not None:
+                first_land = q["firstLandX"]
+            if q["drops"] and q["drops"][0]["landed"] and not midflight_done:
+                drop_seen_landed = dict(q["drops"][0])
+                if q["flying"] > 0 or q["queue"] > 0:
+                    midflight_done = True
+                    mp.screenshot(path=str(shots / "swipe-classic-03-midflight.png"))
+                    if args.mobile_shot:
+                        mp.screenshot(path=args.mobile_shot)
+                    # the resting green dot: solid, on the bottom line, still at its column
+                    check("green ◎ became a solid dot and dropped straight to the floor",
+                          drop_seen_landed["landed"] and abs(drop_seen_landed["y"] - (g["floorY"] - g["dotR"])) < 0.6
+                          and abs(drop_seen_landed["x"] - tx) < 0.6, (drop_seen_landed, tx))
+                    check("dot rests quietly on the floor while blue balls are still flying", q["flying"] > 0 or q["queue"] > 0)
+            if q["phase"] == "aim" and q["score"] == 2:
+                break
+            mp.wait_for_timeout(25)
 
-        # --- shop: buy skins & items, equip, use triggers
-        mp.click('[data-sheet="shop"]')
-        mp.wait_for_timeout(100)
-        check("shop sheet opens with skins + items", st_(mp)["overlay"] == "shop" and mp.locator(".row-item").count() >= 8)
-        mp.evaluate("window.__swipe.debug.setCoins(1000)")
-        mp.wait_for_timeout(60)
-        mp.click('[data-act="buy-skin"][data-skin="mint"]')
-        mp.wait_for_timeout(60)
-        s = st_(mp)
-        check("buy 민트 skin (80) → coins 920, owned & active mint", s["coins"] == 920 and "mint" in s["owned"] and s["skin"] == "mint", (s["coins"], s["owned"], s["skin"]))
-        mp.click('[data-act="buy-skin"][data-skin="coral"]')
-        mp.click('[data-act="buy-skin"][data-skin="gold"]')
-        mp.click('[data-act="buy-skin"][data-skin="onyx"]')
-        mp.wait_for_timeout(60)
-        s = st_(mp)
-        check("buy coral/gold/onyx (120+200+350) → coins 250, all owned",
-              s["coins"] == 250 and all(k in s["owned"] for k in ["coral", "gold", "onyx"]), (s["coins"], s["owned"]))
-        mp.click('[data-act="use-skin"][data-skin="blue"]')
-        mp.wait_for_timeout(60)
-        check("equip 클래식 블루 → active blue", st_(mp)["skin"] == "blue")
-        mp.evaluate("window.__swipe.debug.setCoins(1000)")
-        mp.wait_for_timeout(60)
-        mp.click('[data-act="buy-item"][data-item="plus5"]')
-        mp.click('[data-act="buy-item"][data-item="clearRow"]')
-        mp.wait_for_timeout(60)
-        s = st_(mp)
-        check("buy items +5공(60) & 줄 제거(100) → owned 1 each, coins 840", s["itemsOwned"]["plus5"] == 1 and s["itemsOwned"]["clearRow"] == 1 and s["coins"] == 840, (s["itemsOwned"], s["coins"]))
-        mp.screenshot(path=str(shots / "swipe-shop-sheet.png"))
-        mp.click('[data-act="close"]')
-        mp.wait_for_timeout(80)
-        check("close shop → overlay closed", st_(mp)["overlay"] is None)
+        s_end = mp.evaluate("window.__swipe.state()")
+        check("mid-flight screenshot captured (drop on floor + ball flying)", midflight_done)
+        check("turn ends: score 1 → 2, phase aim", s_end["phase"] == "aim" and s_end["score"] == 2, (s_end["phase"], s_end["score"]))
+        check("collected green dot added +1 ball (x1 → x2)", s_end["balls"] == 2, s_end["balls"])
+        check("first returning ball set the new launcher X (launcherX == firstLandX)",
+              first_land is not None and abs(s_end["launcherX"] - first_land) < 0.6, (first_land, s_end["launcherX"]))
+        r0, r1 = s_end["rows"][0], s_end["rows"][1]
+        b0 = [v for v in r0 if v > 0]
+        check("new top row spawned with HP = 현재점수 (2) + one green ◎",
+              1 <= len(b0) <= 4 and all(v == 2 for v in b0) and r0.count(-1) == 1, r0)
+        check("old row shifted down one (rows[1] holds only HP1 remnants / green)", all(v in (0, -1, 1) for v in r1) and any(v == 1 for v in r1), r1)
+        check("HUD shows 현재점수 : 2", "현재점수 : 2" in mp.locator(".hud-scores").inner_text(), mp.locator(".hud-scores").inner_text())
+        check("fly controls hidden again in aim phase", mp.locator("#flyCtl").is_hidden())
+        mp.wait_for_timeout(240)
+        check("row drop animation finished (slide → 0 within ~0.13s)", mp.evaluate("window.__swipe.state().slide") == 0)
+        mp.screenshot(path=str(shots / "swipe-classic-04-turn2.png"))
 
-        # use item triggers in classic
-        mp.evaluate("window.__swipe.debug.newRun('classic')")
-        mp.wait_for_timeout(80)
-        check("item trigger bar visible with owned items", mp.locator("#itemBar").is_visible() and mp.locator('[data-use="plus5"]').is_visible())
-        mp.click('[data-use="plus5"]')
-        mp.wait_for_timeout(60)
-        s = st_(mp)
-        check("use 다음 턴 +5공 → ballCount 1→6, count 0", s["ballCount"] == 6 and s["itemsOwned"]["plus5"] == 0, (s["ballCount"], s["itemsOwned"]))
-        mp.evaluate("window.__swipe.debug.addBrick(5, 0, 3); window.__swipe.debug.addBrick(5, 1, 3);")
-        mp.click('[data-use="clearRow"]')
-        mp.wait_for_timeout(60)
-        s = st_(mp)
-        check("use 맨 아래 줄 제거 → bottom row bricks removed (row 5 empty, 8→6 bricks), count 0", s["rows"][5] == [0, 0, 0, 0, 0, 0] and s["bricks"] == 6 and s["itemsOwned"]["clearRow"] == 0, (s["rows"][5], s["bricks"]))
-
-        # --- stats & menu
-        mp.click('[data-sheet="stats"]')
-        mp.wait_for_timeout(80)
-        stats_txt = mp.locator("#overlay").inner_text()
-        check("stats sheet: 부순 벽돌 / 플레이 횟수 / 최고 콤보", all(x in stats_txt for x in ["부순 벽돌", "플레이 횟수", "최고 콤보", "스테이지 클리어"]))
-        mp.click('[data-act="close"]')
-        mp.click('[data-sheet="menu"]')
-        mp.wait_for_timeout(80)
-        check("menu sheet: 사운드/게임 방법/초기화/홈 링크", all(x in mp.locator("#overlay").inner_text() for x in ["사운드", "게임 방법", "초기화", "홈으로"]) and mp.locator('#overlay a[href="../"]').count() == 1)
-        mp.click('[data-act="toggle-sound"]')
-        mp.wait_for_timeout(50)
-        check("sound toggle → off", st_(mp)["sound"] is False)
-        mp.click('[data-act="toggle-sound"]')
-        mp.wait_for_timeout(50)
-        check("sound toggle → on", st_(mp)["sound"] is True)
-        mp.click('[data-act="reset-ask"]')
-        mp.wait_for_timeout(50)
-        check("reset asks for confirmation first", mp.locator('[data-act="reset-save"]').count() == 1)
-        mp.click('[data-act="reset-cancel"]')
-        mp.wait_for_timeout(50)
-        check("reset cancel keeps data", st_(mp)["coins"] == 840)
-
-        # --- reset save (menu confirm)
-        mp.click('[data-act="reset-ask"]')
-        mp.wait_for_timeout(60)
-        mp.click('[data-act="reset-save"]')
-        mp.wait_for_timeout(120)
-        s = st_(mp)
-        check("reset save → coins 0, best 0, skin blue, stage unlocked 1", s["coins"] == 0 and s["best"] == 0 and s["skin"] == "blue" and s["unlocked"] == 1 and s["overlay"] is None, (s["coins"], s["best"], s["skin"], s["unlocked"]))
-
-        # --- persistence across reload (set some state, reload, verify)
-        mp.evaluate("window.__swipe.debug.setCoins(500)")
-        mp.click('[data-sheet="shop"]')
-        mp.wait_for_timeout(60)
-        mp.click('[data-act="buy-skin"][data-skin="gold"]')
-        mp.click('[data-act="buy-item"][data-item="plus5"]')
-        mp.wait_for_timeout(60)
-        mp.click('[data-act="close"]')
-        mp.evaluate("window.__swipe.debug.newRun('classic'); window.__swipe.debug.clearAll(); window.__swipe.debug.setBallCount(1); window.__swipe.debug.addBrick(3,2,1); window.__swipe.debug.fireAt(0); window.__swipe.debug.sim(30);")
-        mp.wait_for_timeout(120)
-        before = st_(mp)
+        # ================================================================ 5. persistence (refresh keeps run)
+        print("\n== 5. Persistence across reload")
+        saved = mp.evaluate("JSON.parse(localStorage.getItem('yjun_swipe_basic_v1'))")
+        check("localStorage yjun_swipe_basic_v1 holds best + run snapshot",
+              isinstance(saved, dict) and saved.get("best", 0) >= 2 and isinstance(saved.get("run"), dict) and saved["run"].get("score") == 2, saved and {k: v for k, v in saved.items() if k != "run"})
+        snap_before = s_end
         mp.reload(wait_until="networkidle")
         mp.wait_for_timeout(300)
-        after = st_(mp)
-        check("localStorage persistence after reload: coins/skin/items/best classic",
-              after["coins"] == before["coins"] and before["coins"] == 241 and after["skin"] == "gold" and after["itemsOwned"]["plus5"] == 1 and after["best"] == 1,
-              ((before["coins"], before["skin"], before["itemsOwned"], before["best"]), (after["coins"], after["skin"], after["itemsOwned"], after["best"])))
-        check("best score per mode displayed (최고기록)", mp.locator("#bestScore").inner_text().replace(",", "") == str(after["best"]), (mp.locator("#bestScore").inner_text(), after["best"]))
-        mp.screenshot(path=str(shots / "swipe-after-reload-mobile.png"))
+        rs = mp.evaluate("window.__swipe.state()")
+        check("reload restores the run (score 2, x2, same launcher X, same rows)",
+              rs["score"] == 2 and rs["balls"] == 2 and abs(rs["launcherX"] - snap_before["launcherX"]) < 0.01 and rs["rows"] == snap_before["rows"]
+              and rs["phase"] == "aim" and not rs["overlay"], (rs["score"], rs["balls"], rs["launcherX"]))
+        box = mp.locator("#game").bounding_box()
 
-        check("0 console/page errors (mobile full run)", len(errors) == 0, errors[:3])
-        check("0 failed requests (mobile)", len(failed_req) == 0, failed_req[:3])
-        check("0 horizontal overflow after full run", overflow(mp) <= 0, overflow(mp))
+        # ================================================================ 6. 2× speed, queue countdown, recall ↓
+        print("\n== 6. 2× speed, xN countdown, recall ↓")
+        mp.locator("#speedBtn").click()
+        mp.wait_for_timeout(60)
+        check("1×/2× speed button toggles to 2×", mp.evaluate("window.__swipe.state().ff") == 2 and mp.locator("#speedBtn").inner_text().strip() == "2×")
+        s = mp.evaluate("window.__swipe.state()")
+        ax = s["launcherX"]
+        aim_drag(mp, box, ax, Ly, ax, 6)   # straight up
+        mp.wait_for_timeout(80)
+        mp.mouse.up()
+        q1 = wait_state(mp, lambda q: q["phase"] == "firing", 1.0)
+        check("2-ball volley: first ball left, one still queued (queue 1 → counts down)",
+              q1 is not None and q1["queue"] == 1 and q1["flying"] == 1, q1 and (q1["queue"], q1["flying"]))
+        check("↓ recall button visible while firing", mp.locator("#recallBtn").is_visible())
+        mp.evaluate("document.getElementById('recallBtn').click()")
+        q2 = wait_state(mp, lambda q: q["phase"] == "gather" or q["phase"] == "aim", 1.0)
+        check("↓ recall brings every ball home immediately", q2 is not None and q2["flying"] == 0 and q2["queue"] == 0, q2 and q2["phase"])
+        q3 = wait_state(mp, lambda q: q["phase"] == "aim" and q["score"] == 3, 3.0)
+        check("recall ends the turn: score 3, balls stay 2 (no green collected)", q3 is not None and q3["balls"] == 2, q3 and (q3["score"], q3["balls"]))
+        check("recall keeps the launcher X (no returned ball → launcher stays)", q3 is not None and abs(q3["launcherX"] - ax) < 0.6)
+        mp.locator("#speedBtn").click()
+        mp.wait_for_timeout(60)
+        check("speed button toggles back to 1×", mp.evaluate("window.__swipe.state().ff") == 1)
+
+        # ================================================================ 7. ↺ restart
+        print("\n== 7. ↺ restart button")
+        best_before = mp.evaluate("window.__swipe.state().best")
+        mp.locator("#restartBtn").click()
+        mp.wait_for_timeout(150)
+        s = mp.evaluate("window.__swipe.state()")
+        check("↺ starts a fresh run: score 1, x1, aim phase, turn-1 bricks HP 1",
+              s["phase"] == "aim" and s["score"] == 1 and s["balls"] == 1 and all(v == 1 for v in s["rows"][0] if v > 0)
+              and s["rows"][0].count(-1) == 1 and not s["overlay"] and all(all(v == 0 for v in r) for r in s["rows"][1:]), s["rows"][0])
+        check("↺ keeps 최고기록", s["best"] >= max(3, best_before) and f"최고기록 : {max(s['best'], 1)}" in mp.locator(".hud-scores").inner_text())
+
+        # ================================================================ 8. multi-turn → GAME OVER (2× speed)
+        print("\n== 8. Multi-turn play to GAME OVER")
+        mp.locator("#speedBtn").click()   # 2× to speed up the loop
+        over = None
+        turns_played = 0
+        t_all = time.time()
+        while turns_played < 30 and time.time() - t_all < 120:
+            q = mp.evaluate("window.__swipe.state()")
+            if q["phase"] == "over":
+                over = q
+                break
+            if q["phase"] != "aim":
+                wait_state(mp, lambda z: z["phase"] in ("aim", "over"), 8)
+                continue
+            ax = q["launcherX"]
+            aim_drag(mp, box, ax, Ly, ax, 6)
+            mp.wait_for_timeout(60)
+            mp.mouse.up()
+            turns_played += 1
+            nxt = wait_state(mp, lambda z: z["phase"] in ("aim", "over"), 25)
+            if nxt is None:
+                break
+            if nxt["phase"] == "over":
+                over = nxt
+                break
+        if over is None:
+            over = mp.evaluate("window.__swipe.state()")
+        check("dumb straight-up play hits GAME OVER when a brick reaches the bottom row",
+              over["phase"] == "over" and over["overlay"] is True, (turns_played, over["phase"], over["score"]))
+        if over["phase"] == "over":
+            check("bottom (danger) row holds the brick that ended the run", any(v > 0 for v in over["rows"][7]), over["rows"][7])
+            check("GAME OVER overlay visible with 최고기록 / 점수 / 다시 하기",
+                  mp.locator("#overlay").is_visible() and "GAME OVER" in mp.locator("#overlay").inner_text()
+                  and mp.locator("#overBest").inner_text().strip() == str(over["best"]) and mp.locator("#overScore").inner_text().strip() == str(over["score"])
+                  and mp.locator("#againBtn").is_visible())
+            mp.wait_for_timeout(120)
+            mp.screenshot(path=str(shots / "swipe-classic-05-gameover.png"))
+            check("game over cleared the saved run but kept best",
+                  mp.evaluate("(() => { const o = JSON.parse(localStorage.getItem('yjun_swipe_basic_v1')||'{}'); return !o.run && o.best >= %d; })()" % over["best"]))
+            mp.locator("#againBtn").click()
+            mp.wait_for_timeout(150)
+            ag = mp.evaluate("window.__swipe.state()")
+            check("다시 하기 starts a clean run (score 1, x1, overlay hidden, best kept)",
+                  ag["phase"] == "aim" and ag["score"] == 1 and ag["balls"] == 1 and not ag["overlay"] and ag["best"] >= over["score"],
+                  (ag["phase"], ag["score"], ag["balls"], ag["best"]))
+        check("0 console/page errors across mobile run", len(errors) == 0, errors[:4])
+        check("0 failed network requests across mobile run", len(failed_req) == 0, failed_req[:4])
         mctx.close()
 
-        # ------------------------------------------------------------ 4. desktop 1280x720
-        print("\n== 4. Playwright desktop 1280x720")
+        # ================================================================ 9. desktop 1280x720
+        print("\n== 9. Desktop 1280x720")
         dctx = browser.new_context(viewport={"width": 1280, "height": 720}, locale="ko-KR")
         dp = dctx.new_page()
         bind(dp, "desktop")
         dp.goto(base + "swipe/", wait_until="networkidle")
+        dp.evaluate("localStorage.clear()")
+        dp.reload(wait_until="networkidle")
         dp.wait_for_timeout(300)
         check("desktop: 0 horizontal overflow", overflow(dp) <= 0, overflow(dp))
-        dl = dp.evaluate("(() => { const a = document.getElementById('app').getBoundingClientRect(); const f = document.getElementById('field').getBoundingClientRect(); return {appW: a.width, appH: a.height, fieldH: f.height, vh: innerHeight}; })()")
-        check("desktop: app column ≤ 480px centered, fits 720 height, field ≥ 560", dl["appW"] <= 480 and dl["appH"] <= 720 + 1 and dl["fieldH"] >= 560, dl)
-        db = dp.locator("#game").bounding_box()
-        dp.mouse.move(db["x"] + db["width"] / 2, db["y"] + db["height"] - 150)
-        dp.mouse.down()
-        dp.mouse.move(db["x"] + db["width"] / 2 + 50, db["y"] + db["height"] / 2 - 40, steps=8)
-        dp.wait_for_timeout(80)
-        ds = st_(dp)
-        check("desktop mouse drag aim works (aiming + landing preview)", ds["aiming"] and ds["aimValid"] and ds["landingX"] is not None)
-        dp.mouse.up()
-        dp.wait_for_timeout(120)
-        check("desktop release fires", st_(dp)["phase"] == "firing")
-        dp.screenshot(path=str(shots / "swipe-desktop-1280x720.png"))
+        check("desktop: 0 vertical scroll", dp.evaluate("document.documentElement.scrollHeight - window.innerHeight") <= 0)
+        dl = dp.evaluate("""(() => { const a = document.getElementById('app').getBoundingClientRect(); const f = document.getElementById('field').getBoundingClientRect(); return {appW:a.width, appLeft:a.left, appRight:a.right, fTop:f.top, fH:f.height, fW:f.width}; })()""")
+        check("desktop: app capped at 480px centered, field = 480 wide × 9 rows",
+              dl["appW"] <= 480.5 and abs((dl["appLeft"] + dl["appRight"]) / 2 - 640) < 1.5 and abs(dl["fW"] - dl["appW"]) < 1 and dl["fH"] > 400,
+              dl)
         if args.desktop_shot:
-            Path(args.desktop_shot).parent.mkdir(parents=True, exist_ok=True)
             dp.screenshot(path=args.desktop_shot)
-        check("desktop: 0 console/page errors", all(t != "desktop" for t, _ in errors), errors[:3])
+        else:
+            dp.screenshot(path=str(shots / "swipe-classic-06-desktop.png"))
+        check("desktop: 0 console errors", len([e for e in errors if e[0] == "desktop"]) == 0, [e for e in errors if e[0] == "desktop"][:3])
         dctx.close()
-
-        # ------------------------------------------------------------ 5. hub (if served at base)
-        if hub_live:
-            print("\n== 5. Hub integration")
-            hctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR")
-            hp = hctx.new_page()
-            bind(hp, "hub")
-            hp.goto(base, wait_until="networkidle")
-            hp.wait_for_timeout(400)
-            check("hub: #featuredSwipe visible with KO copy 스와이프 브릭 브레이커",
-                  hp.locator("#featuredSwipe").is_visible() and "스와이프 브릭 브레이커" in hp.locator("#featuredSwipe .sw-title").inner_text())
-            href = hp.locator("#featuredSwipe").get_attribute("href")
-            check("hub: swipe card href = swipe/", href == "swipe/", href)
-            check("hub keeps parry/ring/split featured cards",
-                  hp.locator("#featuredParry").is_visible() and hp.locator("#featuredRing").is_visible() and hp.locator("#featuredSplit").is_visible())
-            kc = hp.evaluate("Object.keys(I18N).map(k => [k, Object.keys(I18N[k]).length])")
-            check("hub i18n KO/EN/JA key counts equal (212)", all(c == 212 for _, c in kc) and len(kc) == 3, kc)
-            check("hub: 0 horizontal overflow", overflow(hp) <= 0, overflow(hp))
-            hp.locator("#featuredSwipe").click()
-            hp.wait_for_load_state("networkidle")
-            hp.wait_for_timeout(200)
-            check("hub swipe card navigates to swipe game", "swipe" in hp.url and hp.locator("#game").count() == 1, hp.url)
-            hctx.close()
-
-        # ------------------------------------------------------------ 6. live / deliverable screenshot
-        if args.mobile_shot:
-            print("\n== 6. Deliverable screenshot")
-            sctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR",
-                                       user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")
-            sp = sctx.new_page()
-            bind(sp, "shot")
-            sp.goto(base + "swipe/", wait_until="networkidle")
-            sp.wait_for_timeout(300)
-            sp.evaluate("localStorage.clear()")
-            sp.reload(wait_until="networkidle")
-            sp.wait_for_timeout(300)
-            # pretty mid-game scene built through debug (same brick numbers/colors as the reference screenshots)
-            sp.evaluate("""(() => {
-              const S = window.__swipe, d = S.debug;
-              d.newRun('classic'); d.clearAll(); d.setScore(744); d.setBallCount(746); d.setCoins(14);
-              const rows = [
-                [745, 745, 'g', 745, 0, 745],
-                [746, 746, 708, 0, 0, 0],
-                [745, 593, 0, 213, 0, 421],
-                [0, 670, 0, 0, 0, 0],
-                [0, 620, 19, 0, 0, 0],
-                [0, 0, 0, 0, 0, 0],
-                [0, 0, 0, 0, 0, 0],
-                [237, 0, 0, 0, 0, 0]
-              ];
-              rows.forEach((row, r) => row.forEach((v, c) => { if (v === 0) return; if (typeof v === 'string') d.placeItem(r, c, v); else d.addBrick(r, c, v); }));
-              d.setFf(2);
-            })()""")
-            sp.wait_for_timeout(150)
-            sbox = sp.locator("#game").bounding_box()
-            sx = sbox["x"] + 190
-            sy = sbox["y"] + sbox["height"] - 130
-            sp.mouse.move(sx, sy)
-            sp.mouse.down()
-            sp.mouse.move(sx + 46, sy - 250, steps=8)
-            sp.wait_for_timeout(100)
-            sp.mouse.up()
-            sp.wait_for_timeout(420)
-            shot_path = Path(args.mobile_shot)
-            shot_path.parent.mkdir(parents=True, exist_ok=True)
-            sp.screenshot(path=str(shot_path))
-            check("deliverable screenshot saved: " + str(shot_path), shot_path.exists() and shot_path.stat().st_size > 15000, shot_path.stat().st_size if shot_path.exists() else 0)
-            sp.screenshot(path=str(shots / "swipe-live-check.png"))
-            check("screenshot state: firing with balls in flight & bricks present", st_(sp)["phase"] == "firing" and st_(sp)["balls"] >= 5, (st_(sp)["phase"], st_(sp)["balls"]))
-            sctx.close()
-
         browser.close()
 
     if httpd:
         httpd.shutdown()
 
-    passed = sum(1 for r in results if r["ok"])
-    failed = [r for r in results if not r["ok"]]
-    print("\n===== SWIPE QA: %d/%d passed =====" % (passed, len(results)))
-    for r in failed:
-        print("FAILED:", r["name"], "::", r["detail"])
-    sys.exit(0 if not failed else 1)
+    ok = sum(1 for r in results if r["ok"])
+    print("\n== SUMMARY: %d/%d PASS" % (ok, len(results)))
+    for r in results:
+        if not r["ok"]:
+            print("  FAILED: %s :: %s" % (r["name"], r["detail"]))
+    sys.exit(0 if ok == len(results) else 1)
 
 
 if __name__ == "__main__":

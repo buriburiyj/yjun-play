@@ -9,7 +9,7 @@
 3. **🧠 순간 기억 그리드** — 숫자 1→N이 잠깐 보였다가 사라지면 30초 안에 순서대로 탭. 라운드마다 4→12개로 증가. 라운드 100점 + 남은 시간 보너스.
 
 ## 단독 아케이드 게임 4종
-- **🧱 스와이프 브릭 브레이커 / SWIPE BRICK BREAKER** (`/swipe/`, GitHub Pages `https://buriburiyj.github.io/yjun-play/swipe/`): 스크린샷 그대로의 매트 회색(`#808080`) 6열 플랫 벽돌깨기. 화면 아무 곳이나 끌어 조준(벽 1회 반사 점선 + 착지 링)하고 놓으면 하늘색 공 스트림 발사 — 벽돌 숫자 HP만큼 깎고, 부순 벽돌 1개당 공 +1(1 → 수백 개). 턴이 끝나면 새 줄이 내려오고 맨 아래 줄까지 오면 게임오버. **3모드**: 클래식 무한 / 스피드 블리츠(빠른 스트림·아이템 2배·콤보 5마다 코인 +2) / 챌린지 스테이지 1~10(큐레이션 패턴·보스 벽돌·턴 제한·코인 보상·단계 잠금). **그리드 아이템 4종+코인**: ◎ +1공 · ⚡ 가로 레이저(행 전체) · ＋ 십자 폭탄(행+열) · 2× 파워볼(4초 2배) · S 코인(+5). **코인 상점**: 볼 스킨 5종(블루 무료·민트 80·코랄 120·골드 200·오닉스 350), 아이템 3종(다음 턴 +5공 60·맨 아래 줄 제거 100·1회 부활 150) — 플레이로만 얻는 코인, 광고·결제 없음. 가로 무한 튕김 방지(수직 속도 넛지), 빨리감기 1×→2×→4×, 회수 ↓, `localStorage`(`yjun_swipe_v1`)에 모드별 최고기록·코인·스킨·아이템·통계·스테이지 진행 저장. 상대경로 자산(`./swipe.css`·`./swipe.js`)이라 GitHub Pages 하위 경로에서도 동작.
+- **🧱 스와이프 브릭 브레이커 / SWIPE BRICK BREAKER** (`/swipe/`, GitHub Pages `https://buriburiyj.github.io/yjun-play/swipe/`): Monthly23 정통 규칙 그대로의 **클래식 기본판** — 스크린샷 그대로의 매트 회색(`#808080`) 필드, `#101010` 상·하단 구분선, 6열 × 8줄(+1줄 헤드룸 = 화면 9줄). 상단 HUD는 `최고기록 : N` · `현재점수 : N` + `↺`(재시작) · `1×/2×`(배속) 뿐. 화면 아무 곳이나 끌어 조준(점선, 10°~170° 클램프 · 바닥 아래로 끌면 취소 · 우클릭 취소) → 놓으면 하늘색 공(`#5aa9ff`) 스트림 발사, 공마다 벽돌 1뎀(부숴도 공은 늘지 않음). **새 윗줄의 HP = 현재점수**(턴 1은 1, 턴 2는 2 …), 점수 구간별 생성 수(100 미만 1~4 · 100~300 2~4 · 300 초과 2~5, 항상 빈 열 1개 이상)와 매 줄 초록 `◎`(+1공) 하나. **초록 공**: 파란 공이 닿는 순간 초록 점이 되어 바닥으로 곧장 떨어져 대기 → 턴이 끝날 때 발사 위치로 모여 공 +1. **첫 귀환 공**이 다음 턴 발사 X(`firstLandX`)가 되고 나머지 공은 바닥을 미끄러져 그리로 모임. 공이 다 돌아오면 점수 +1 → 벽돌·아이템 한 줄 내림 → 새 윗줄(HP=점수) → 바닥 줄에 벽돌이 닿으면 GAME OVER(`최고기록`·`점수`·`다시 하기`). 발사 중에만 `↓` 회수 · `1×/2×` 배속 버튼, 수평 무한 튕김 방지(1초 이상 수평이면 수직 넛지), `localStorage`(`yjun_swipe_basic_v1`)에 최고기록+진행 스냅샷 저장(새로고침해도 진행 유지). 모드·스테이지·상점·코인·아이템·파워볼 같은 군더더기는 전부 제거한 기본판. 상대경로 자산(`./swipe.css`·`./swipe.js`)이라 GitHub Pages 하위 경로에서도 동작.
 - **⚡ 셔링크 패리 / SHRINK PARRY** (`/parry/`): 벽이 좁아지는 네온 사각형 안을 공이 벽에서 벽으로 날아간다. **화면 아무 곳이나 탭**(또는 `Space`/`Enter`/클릭)으로 타이밍 패링 — 다가오는 링이 목표 링에 겹치는 순간이 판정 창(벽 하이라이트 + 링이 라임 → 화이트골드로 변함). **PERFECT**(0~0.115s, 120점×콤보): 70ms 히트스톱·금빛 충격파·메탈 검 소리·벽이 바깥으로 밀림(+0.05×170) / **GOOD**(0~0.235s, 45점×콤보): 라임 스파크·콤보 유지·벽이 살짝 조여듦(임팩트 후 0.05s 유예 — 공이 벽에 닿은 직후 탭해도 GOOD, 그 뒤엔 MISS) / **MISS**(너무 빠르거나 임팩트 후 0.05s 넘게 늦음, 150ms 더블탭 쿨다운): 붉은 섬광·저음 쿵·조각·**0.25초 즉시 재시작**(탭으로도 재시작). 5패리마다 속도 +8%(시작 156 유닛/s = 첫 릴리스 195에서 −20%, 최대 ×2.4)·최소 방 크기 축소·무드 cyan→lime→gold→orange→crimson-white, 15연속부터 가끔 번쩍이며 가속하는 **페인트**(텔레그래프는 실시간 거리/속도로 항상 정직). `localStorage` 최고 점수·연속·PERFECT, 1탭 점수 복사, EN/KO 토글(기본 EN, 한국어 브라우저 KO), 음소거. 로그인 없음.
 - **🌀 링 탈출 5%** (`/ring/`, `gameit-03` “Every Bounce Makes It 5% Faster” 연동): 링 안의 공이 링에 튕길 때마다 **+5% 가속**(HUD `×speed`·mph·바운스, 44바운스 ×8.56 = 120 mph). 링을 드래그(비틀기)·좌/우 탭으로 돌려 작은 틈을 피하다가, 스테이지 목표 배율(스테이지 1 ×1.34 → 3바운스마다 +1, 44바운스부터는 분쇄)을 채우면 틈을 공 쪽으로 맞춰 탈출. 스테이지마다 빨라지고·틈이 작아지고·4스테이지부터 2겹, 8스테이지부터 3겹 링. 44번째 바운스에서 링 분쇄(×8.56, 24조각). EN/KO 1탭 토글(기본 EN, 한국어 브라우저는 KO), localStorage 최고 기록, 1탭 공유 문구. 로그인 없음.
 - **💥 분열 공 브레이커** (`/split/`, `gameit-02`): 공 1개가 벽에 부딪힐 때마다 2배(최대 2,048개), 번호 블록·코어 격파, 16초 타임어택. 스테이지별 점수·로컬 최고 기록·공유 문구.
@@ -21,8 +21,8 @@ python3 scripts/verify_parry.py --base http://127.0.0.1:8899/ --shots shots_parr
 python3 scripts/verify_parry.py --base https://yjun-play.pages.dev/ --live --mobile-shot downloads/shrink-parry-mobile.png --desktop-shot downloads/shrink-parry-desktop.png
 python3 scripts/verify_ring.py --base http://127.0.0.1:8899/ --shots shots_ring   # 95 checks
 python3 scripts/verify_ring.py --base https://yjun-play.pages.dev/ --live --mobile-shot downloads/ring-escape-mobile.png --desktop-shot downloads/ring-escape-desktop.png
-python3 scripts/verify_swipe.py                                                                 # 105 checks (built-in local server)
-python3 scripts/verify_swipe.py --base https://buriburiyj.github.io/yjun-play/ --live --mobile-shot downloads/yjun-swipe-live-check.png
+python3 scripts/verify_swipe.py                                                                 # 92 checks (built-in local server)
+python3 scripts/verify_swipe.py --base https://buriburiyj.github.io/yjun-play/ --live --mobile-shot downloads/yjun-swipe-basic-live.png
 ```
 
 ## 기능
@@ -88,7 +88,7 @@ work/yjun-play/
    ├─ smoke.py              # 로컬 스모크 (콘솔·오버플로·다국어)
    ├─ verify_parry.py       # /parry/ QA (정적·허브 카드·VIP·텔레그래프·PERFECT/GOOD/MISS·즉시 재시도·후광 유예·승급·벽 밀침·페인트·스크린샷, 130 checks)
    ├─ verify_ring.py        # /ring/ QA (정적·허브 카드·물리·입력·스테이지 클리어/분쇄/리셋·스크린샷, 95 checks)
-   ├─ verify_swipe.py       # /swipe/ QA (정적 팔레트·허브 카드·조준/취소/발사/회수/FF·벽돌 HP·아이템 4종+코인·넛지·3모드·10스테이지·상점·통계·메뉴·저장·데스크톱, 105 checks)
+   ├─ verify_swipe.py       # /swipe/ 클래식 기본판 QA (정적 팔레트·허브 카드·9줄 필드·조준 10°~170°·초록공 낙하/모임/+1공·firstLandX·턴 전환 HP=점수·회수/2×/↺·저장 복원·GAME OVER·데스크톱, 92 checks)
    ├─ verify.py             # Playwright 라이브 검증 + API 실동작 + 스크린샷
    ├─ test_admin.mjs        # 패스키 어드민 + VIP 오프라인 통합 테스트 (84 checks)
    └─ verify_admin_e2e.py   # 로컬 wrangler dev + 가상 인증기 E2E (35 checks)

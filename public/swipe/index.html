@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>스와이프 브릭 브레이커 — Yjun Play</title>
-<meta name="description" content="끌어서 조준하고 놓아서 발사하는 클래식 벽돌깨기. 부순 벽돌만큼 공이 늘어나고 숫자가 커진다. 클래식 무한·스피드 블리츠·챌린지 스테이지 3모드, 4종 아이템, 코인 상점. 광고·가입 없음.">
+<meta name="description" content="끌어서 조준하고 놓아서 발사하는 클래식 스와이프 벽돌깨기. 벽돌 숫자만큼 한 대씩 깎고, 초록 공을 맞히면 다음 턴 공이 +1 늘어난다. 매 턴 새 줄이 내려오는 정통 규칙 그대로, 광고·가입 없음.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#808080">
 <link rel="canonical" href="https://buriburiyj.github.io/yjun-play/swipe/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yjun Play">
 <meta property="og:title" content="스와이프 브릭 브레이커 — Yjun Play">
-<meta property="og:description" content="끌어서 조준, 놓아서 발사. 부순 벽돌만큼 공이 늘어나는 클래식 벽돌깨기 — 3모드·4종 아이템·코인 상점.">
+<meta property="og:description" content="끌어서 조준, 놓아서 발사. 벽돌 숫자만큼 깎고 초록 공은 다음 턴 공 +1. 매 턴 새 줄이 내려오는 클래식 벽돌깨기.">
 <meta property="og:url" content="https://buriburiyj.github.io/yjun-play/swipe/">
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,37 +24,35 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="hud-left">
-      <div class="coin-pill" title="코인"><span class="coin-ico" aria-hidden="true">S</span><b id="coinCount">0</b></div>
-    </div>
+    <div class="hud-side" aria-hidden="true"></div>
     <div class="hud-scores">
       <div>최고기록 : <b id="bestScore">0</b></div>
       <div>현재점수 : <b id="scoreNow">0</b></div>
     </div>
     <div class="hud-btns">
-      <button type="button" class="sq-btn" data-sheet="mode" aria-label="모드 선택">모드</button>
-      <button type="button" class="sq-btn" data-sheet="shop" aria-label="상점">상점</button>
-      <button type="button" class="sq-btn" data-sheet="stats" aria-label="통계">통계</button>
-      <button type="button" class="sq-btn" data-sheet="menu" aria-label="메뉴">메뉴</button>
+      <button type="button" id="restartBtn" class="sq-btn" aria-label="다시 시작" title="다시 시작">↺</button>
+      <button type="button" id="speedBtn" class="sq-btn" aria-label="속도 전환 1배속/2배속" title="속도">1×</button>
     </div>
   </header>
-  <div class="divider" aria-hidden="true"></div>
-  <main id="field">
-    <canvas id="game" aria-label="스와이프 브릭 브레이커 게임 화면"></canvas>
-    <div id="goalChip" class="goal-chip" hidden></div>
-    <div id="hintPill" class="hint-pill">드래그해서 조준 · 놓으면 발사</div>
-    <div id="itemBar" class="item-bar" hidden>
-      <button type="button" class="item-btn" data-use="plus5">+5공 <i id="cntPlus5">0</i></button>
-      <button type="button" class="item-btn" data-use="clearRow">줄 제거 <i id="cntClearRow">0</i></button>
-    </div>
-    <div id="flyCtl" class="fly-ctl" hidden>
-      <button type="button" id="recallBtn" class="fly-btn" aria-label="공 회수">↓</button>
-      <button type="button" id="ffBtn" class="fly-btn" aria-label="빨리감기">1×</button>
-    </div>
-    <div id="overlay" class="overlay" hidden></div>
-  </main>
-  <div class="divider" aria-hidden="true"></div>
-  <div id="safeBottom" aria-hidden="true"></div>
+  <div id="stage">
+    <div class="divider" aria-hidden="true"></div>
+    <main id="field">
+      <canvas id="game" aria-label="스와이프 브릭 브레이커 게임 화면"></canvas>
+      <div id="flyCtl" class="fly-ctl" hidden>
+        <button type="button" id="recallBtn" class="fly-btn" aria-label="공 회수">↓</button>
+        <button type="button" id="ffBtn" class="fly-btn" aria-label="빨리감기">1×</button>
+      </div>
+      <div id="overlay" class="overlay" hidden>
+        <div class="over-card">
+          <h2>GAME OVER</h2>
+          <div class="over-row"><span>최고기록</span><b id="overBest">0</b></div>
+          <div class="over-row"><span>점수</span><b id="overScore">0</b></div>
+          <button type="button" id="againBtn" class="over-btn">다시 하기</button>
+        </div>
+      </div>
+    </main>
+    <div class="divider" aria-hidden="true"></div>
+  </div>
 </div>
 <script src="./swipe.js"></script>
 </body>

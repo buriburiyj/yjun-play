@@ -58,9 +58,9 @@
     sw_card_badge: ["NEW · 클래식 벽돌깨기", "NEW · classic brick breaker", "NEW · クラシック・ブロック崩し"],
     sw_card_title: ["스와이프 브릭 브레이커", "Swipe Brick Breaker", "スワイプ・ブリックブレイカー"],
     sw_card_desc: [
-      "끌어서 조준, 놓아서 발사. 부순 벽돌만큼 공이 늘어나는 정통 감성 — 클래식·스피드 블리츠·챌린지 3모드, 4종 아이템, 코인 상점. 가입 없이 바로 플레이.",
-      "Drag to aim, release to fire. Every brick you break adds a ball — 3 modes (Classic · Speed Blitz · 10 Challenge stages), 4 items, a coin shop. Play instantly, no sign-up.",
-      "引いて狙い、離して発射。壊したブロックのぶんボールが増える定番の感触 — クラシック・スピードブリッツ・チャレンジ3モード、4種アイテム、コインショップ。登録なしで今すぐプレイ。"
+      "끌어서 조준, 놓아서 발사. 벽돌 숫자만큼 한 대씩 깎고, 초록 공을 맞히면 다음 턴 공이 +1. 매 턴 새 줄이 내려오는 정통 규칙 그대로. 가입 없이 바로 플레이.",
+      "Drag to aim, release to fire. Chip down the brick numbers, hit the green ball for +1 ball next turn. The classic brick breaker — a new row drops every turn. Play instantly, no sign-up.",
+      "引いて狙い、離して発射。ブロックの数字を削り、緑のボールに当てると次のターンのボールが+1。毎ターン新しい列が降りてくる定番ルールそのまま。登録なしで今すぐプレイ。"
     ],
     sw_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
     play_btn: ["플레이", "Play", "プレイ"],
