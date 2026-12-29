@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>스와이프 브릭 브레이커 — Yjun Play</title>
-<meta name="description" content="끌어서 조준하고 놓아서 발사하는 클래식 스와이프 벽돌깨기. 벽돌 숫자만큼 한 대씩 깎고, 초록 공을 맞히면 다음 턴 공이 +1 늘어난다. 매 턴 새 줄이 내려오는 정통 규칙 그대로, 광고·가입 없음.">
+<meta name="description" content="끌어서 조준하고 놓아서 발사하는 클래식 스와이프 벽돌깨기. 벽돌 숫자만큼 한 대씩 깎고, 초록 공을 맞히면 다음 턴 공이 +1 늘어난다. 광고 없는 무료 배속(1×/2×/3×)과 2배 데미지(PWR) 토글, 매 턴 새 줄이 내려오는 정통 규칙 그대로.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#808080">
 <link rel="canonical" href="https://buriburiyj.github.io/yjun-play/swipe/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Yjun Play">
 <meta property="og:title" content="스와이프 브릭 브레이커 — Yjun Play">
-<meta property="og:description" content="끌어서 조준, 놓아서 발사. 벽돌 숫자만큼 깎고 초록 공은 다음 턴 공 +1. 매 턴 새 줄이 내려오는 클래식 벽돌깨기.">
+<meta property="og:description" content="끌어서 조준, 놓아서 발사. 벽돌 숫자만큼 깎고 초록 공은 다음 턴 공 +1. 무료 1×/2×/3× 배속과 2배 데미지(PWR)까지, 클래식 벽돌깨기.">
 <meta property="og:url" content="https://buriburiyj.github.io/yjun-play/swipe/">
 <meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,14 +24,15 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="hud-side" aria-hidden="true"></div>
     <div class="hud-scores">
       <div>최고기록 : <b id="bestScore">0</b></div>
       <div>현재점수 : <b id="scoreNow">0</b></div>
     </div>
     <div class="hud-btns">
       <button type="button" id="restartBtn" class="sq-btn" aria-label="다시 시작" title="다시 시작">↺</button>
-      <button type="button" id="speedBtn" class="sq-btn" aria-label="속도 전환 1배속/2배속" title="속도">1×</button>
+      <button type="button" id="speedBtn" class="sq-btn" aria-label="속도 전환 1배속/2배속/3배속" title="속도">1×</button>
+      <button type="button" id="powerBtn" class="sq-btn pwr" aria-label="파워 2배 데미지" aria-pressed="false" title="파워 (한 대에 2뎀)">PWR</button>
+      <button type="button" id="muteBtn" class="sq-btn mute" aria-label="소리 끄기" aria-pressed="false" title="소리">🔊</button>
     </div>
   </header>
   <div id="stage">
@@ -40,7 +41,7 @@
       <canvas id="game" aria-label="스와이프 브릭 브레이커 게임 화면"></canvas>
       <div id="flyCtl" class="fly-ctl" hidden>
         <button type="button" id="recallBtn" class="fly-btn" aria-label="공 회수">↓</button>
-        <button type="button" id="ffBtn" class="fly-btn" aria-label="빨리감기">1×</button>
+        <button type="button" id="ffBtn" class="fly-btn" aria-label="속도 전환">1×</button>
       </div>
       <div id="overlay" class="overlay" hidden>
         <div class="over-card">
