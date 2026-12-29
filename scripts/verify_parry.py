@@ -523,7 +523,7 @@ def main():
         hp.wait_for_timeout(700)
         check("hub mobile horizontal overflow 0", overflow(hp) <= 0, overflow(hp))
         kc = hp.evaluate("Object.keys(I18N).map(k => [k, Object.keys(I18N[k]).length])")
-        check("hub i18n KO/EN/JA key counts equal (208)", all(c == 208 for _, c in kc) and len(kc) == 3, kc)
+        check("hub i18n KO/EN/JA key counts equal (212)", all(c == 212 for _, c in kc) and len(kc) == 3, kc)
         check("hub: 3 classic game cards + parry + ring + split featured cards", hp.locator(".game-card").count() == 3 and hp.locator("#featuredParry").is_visible() and hp.locator("#featuredRing").is_visible() and hp.locator("#featuredSplit").is_visible(),
               (hp.locator(".game-card").count(), hp.locator("#featuredParry").is_visible(), hp.locator("#featuredRing").is_visible(), hp.locator("#featuredSplit").is_visible()))
         check("hub parry card is FIRST featured card, copy KO: 셔링크 패리", "셔링크 패리" in hp.locator("#featuredParry .fp-title").inner_text() and len(hp.locator("#featuredParry .fp-desc").inner_text()) > 10, hp.locator("#featuredParry .fp-title").inner_text())

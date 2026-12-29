@@ -55,6 +55,14 @@
       "壁に当たるたびにボールが2倍！1個が2,048個になって番号ブロックとコアを壊せ。登録なしで今すぐプレイ。"
     ],
     sp_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
+    sw_card_badge: ["NEW · 클래식 벽돌깨기", "NEW · classic brick breaker", "NEW · クラシック・ブロック崩し"],
+    sw_card_title: ["스와이프 브릭 브레이커", "Swipe Brick Breaker", "スワイプ・ブリックブレイカー"],
+    sw_card_desc: [
+      "끌어서 조준, 놓아서 발사. 부순 벽돌만큼 공이 늘어나는 정통 감성 — 클래식·스피드 블리츠·챌린지 3모드, 4종 아이템, 코인 상점. 가입 없이 바로 플레이.",
+      "Drag to aim, release to fire. Every brick you break adds a ball — 3 modes (Classic · Speed Blitz · 10 Challenge stages), 4 items, a coin shop. Play instantly, no sign-up.",
+      "引いて狙い、離して発射。壊したブロックのぶんボールが増える定番の感触 — クラシック・スピードブリッツ・チャレンジ3モード、4種アイテム、コインショップ。登録なしで今すぐプレイ。"
+    ],
+    sw_card_cta: ["바로 플레이 →", "Play now →", "今すぐプレイ →"],
     play_btn: ["플레이", "Play", "プレイ"],
     best_value: ["최고 {score}점", "Best {score}", "自己ベスト {score}点"],
     best_none: ["아직 기록 없음", "No record yet", "記録なし"],

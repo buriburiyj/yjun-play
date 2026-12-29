@@ -365,6 +365,58 @@ img { max-width: 100%; }
   .fs-balls i:nth-child(5) { right: 166px; top: 82px; }
 }
 
+/* ---------- featured standalone: Swipe Brick Breaker (flat matte gray) ---------- */
+.featured-swipe {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 18px; padding: 18px 16px;
+  border-radius: var(--radius);
+  border: 1px solid #b9b9b9;
+  background: #808080;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: #151515; text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.featured-swipe:hover { text-decoration: none; border-color: #ffffff; transform: translateY(-1px); box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45); }
+.sw-copy { position: relative; z-index: 1; min-width: 0; }
+.sw-badge {
+  display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em;
+  color: #f4f4f2; background: #161616;
+  border-radius: 999px; padding: 3px 9px; line-height: 1.3;
+}
+.sw-title { margin: 7px 0 3px; font-size: 21px; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; color: #101010; }
+.sw-desc { margin: 0; font-size: 12.5px; line-height: 1.45; color: #1c1c1c; overflow-wrap: anywhere; font-weight: 700; }
+.sw-cta {
+  position: relative; z-index: 1; flex-shrink: 0;
+  font-size: 13px; font-weight: 800; white-space: nowrap;
+  padding: 11px 15px; border-radius: 999px;
+  background: #161616; color: #f4f4f2;
+}
+.sw-art { position: absolute; right: 112px; top: 50%; width: 86px; height: 86px; margin-top: -43px; pointer-events: none; z-index: 0; opacity: 0.95; }
+.sw-art .sw-b { position: absolute; display: block; width: 34px; height: 21px; border-radius: 3px; }
+.sw-art .sb1 { left: 2px; top: 8px; background: #ff8d9e; }
+.sw-art .sb2 { left: 44px; top: 8px; background: #ffaa9b; }
+.sw-art .sb3 { left: 2px; top: 34px; background: #ffbe9e; }
+.sw-art .sw-ball {
+  position: absolute; left: 52px; top: 44px; width: 13px; height: 13px; border-radius: 50%;
+  background: #5aa9ff; box-shadow: -10px 5px 0 -3px rgba(90, 169, 255, 0.55), -20px 10px 0 -4.5px rgba(90, 169, 255, 0.35);
+}
+@media (max-width: 420px) {
+  .sw-art { right: 64px; top: 36%; width: 62px; height: 62px; margin-top: -31px; opacity: 0.55; }
+  .sw-art .sw-b { width: 25px; height: 16px; }
+  .sw-art .sb2 { left: 32px; }
+  .sw-art .sb3 { top: 25px; }
+  .sw-art .sw-ball { left: 38px; top: 33px; width: 10px; height: 10px; }
+  .sw-cta { padding: 10px 12px; font-size: 12px; }
+}
+@media (min-width: 760px) {
+  .featured-swipe { padding: 22px 22px; margin-top: 22px; }
+  .sw-title { font-size: 25px; }
+  .sw-desc { font-size: 13.5px; }
+  .sw-cta { font-size: 15px; padding: 13px 20px; }
+  .sw-art { right: 156px; width: 100px; height: 100px; margin-top: -50px; }
+}
+
 /* ---------- games grid ---------- */
 .games-grid {
   display: grid;

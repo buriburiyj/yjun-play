@@ -429,7 +429,7 @@ def main():
         ov = hp.evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth")
         check("hub mobile horizontal overflow 0", ov <= 0, ov)
         kc = hp.evaluate("Object.keys(I18N).map(k => [k, Object.keys(I18N[k]).length])")
-        check("hub i18n KO/EN/JA key counts equal (208)", all(c == 208 for _, c in kc) and len(kc) == 3, kc)
+        check("hub i18n KO/EN/JA key counts equal (212)", all(c == 212 for _, c in kc) and len(kc) == 3, kc)
         check("hub: 3 classic game cards + ring card + split card", hp.locator(".game-card").count() == 3 and hp.locator("#featuredRing").is_visible() and hp.locator("#featuredSplit").is_visible(),
               (hp.locator(".game-card").count(), hp.locator("#featuredRing").is_visible(), hp.locator("#featuredSplit").is_visible()))
         check("hub ring card copy (KO): 링 탈출 5%", "링 탈출 5%" in hp.locator("#featuredRing .fr-title").inner_text() and len(hp.locator("#featuredRing .fr-desc").inner_text()) > 10,
